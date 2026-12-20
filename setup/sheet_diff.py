@@ -6,7 +6,9 @@
                                                    snapshot, contents and format (cleans test rows, task 7)
 
 Snapshots go to ~/.emailtracker/data/task5/ (outside the repo). Uses its own sign-in (google_signin.py), none
-of the extension's code, so it checks the extension instead of trusting it. Refuses any sheet but the copy.
+of the extension's code, so it checks the extension instead of trusting it.
+Works on tracker-copy. With --real (snap only, task 8) it READS Charles's real sheet (config "sheet_real_id");
+restore never touches the real sheet.
 """
 import json
 import sys
@@ -29,11 +31,11 @@ def col(i: int) -> str:
     return s
 
 
-def snap(name: str) -> None:
+def snap(name: str, sheet_id: str | None = None) -> None:
     # A plain HTTPS session: the whole-sheet answer is large and very repetitive (999 rows of the same formats),
     # which the default client (httplib2) mistakes for a compression bomb and refuses.
     session = AuthorizedSession(get_credentials())
-    res = session.get(f"https://sheets.googleapis.com/v4/spreadsheets/{CFG['sheet_copy_id']}", params={
+    res = session.get(f"https://sheets.googleapis.com/v4/spreadsheets/{sheet_id or CFG['sheet_copy_id']}", params={
         "includeGridData": "true", "fields": (
             "sheets(properties(title,gridProperties),conditionalFormats,protectedRanges,"
             "data(startRow,startColumn,rowData(values(userEnteredValue,userEnteredFormat,dataValidation))))")})
@@ -80,6 +82,7 @@ def cell_ref(ref: str) -> tuple[str, int, int]:
 
 
 def restore(name: str, refs: list[str]) -> None:
+    assert CFG["sheet_copy_id"].startswith("1cBQCx"), "restore works on tracker-copy only"
     snapshot = json.loads((OUT / f"{name}.json").read_text())["cells"]
     session = AuthorizedSession(get_credentials())
     base = f"https://sheets.googleapis.com/v4/spreadsheets/{CFG['sheet_copy_id']}"
@@ -100,5 +103,5 @@ def restore(name: str, refs: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    {"snap": lambda: snap(sys.argv[2]), "diff": lambda: diff(sys.argv[2], sys.argv[3]),
+    {"snap": lambda: snap(sys.argv[2], CFG["sheet_real_id"] if "--real" in sys.argv else None), "diff": lambda: diff(sys.argv[2], sys.argv[3]),
      "restore": lambda: restore(sys.argv[2], sys.argv[3:])}[sys.argv[1]]()
