@@ -1,11 +1,12 @@
-"""Rules classifier, version 3 (DRAFT, not frozen). Version 2 was frozen and scored once on held-out.
+"""Rules classifier, version 3. FROZEN on 2026-12-19 (used with qwen3:8b). Version 2 was scored once on held-out.
 
 v0 came from general knowledge; v1 and v2 were fixed after reading DEV errors only.
 v3 (2026-12-19) makes the rules stricter after the held-out run showed they are wrong-but-sure
 on new wording: they now say "unsure" (send to the LLM) instead of guessing in three places:
 any interview call, a received-confirmation backed only by a weak phrase, and job words with
 no rule. v3 has no clean test: held-out is used up, so it is checked on dev and in the trial.
-The held-out email text has never been read. rules_frozen.sha256 holds the v2 hash.
+The held-out email text has never been read. rules_frozen.sha256 holds the v3 hash
+(v2's is kept in rules_frozen_v2.sha256); change the rules only after the trial.
 
 classify(subject, body, sender) -> (label, rule_name)
 Labels: interview, oa, rejected, applied, not_job, and "unsure" (two actionable rules
