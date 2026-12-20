@@ -65,3 +65,10 @@ Claude can't drive pages that show the card (its browser tool refuses pages with
 **Also seen during the check:**
 - **Charles had already used the card for real applications on the copy** (rows 26–28; he logged them in his real sheet too).
 - **Simplify listing links.** One of those rows was logged from Simplify's listing page, so its link is a simplify.jobs address, not the company's posting. Open question: treat simplify.jobs as a job site, or point to the real posting.
+
+## Real sheet (2026-12-20)
+
+- **Link column added** to "Internship Tracker - Charles Luo" at Charles's request, as on the copy (`tools/task8/add_link_column.py`). Diff: I1 = "Link" with the header style, column I's format copied from H, no checkboxes; nothing else changed.
+- **Setup switched** to the real sheet; debug switch off.
+- **First real log:** GoFundMe, "Infrastructure Security Intern (2027)", row 49, with the Greenhouse link. Diff (read only, `sheet_diff.py snap --real`): only row 49's cells changed (A, B, C, D, I).
+- **Note:** C49 held the Status formula `=IF(A49<>"","Applied","")`; the log writes the word "Applied" over it, as designed (the shown value is the same). Undo puts the formula back.
