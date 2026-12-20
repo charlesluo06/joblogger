@@ -1,0 +1,119 @@
+JOB LOGGER: HOW TO INSTALL
+==========================
+
+Job Logger is a Chrome extension that adds the job you're applying to as a row
+in your own Google Sheet, in one click. On a job posting or application form, a
+small pill shows up in the top-left corner, like "Log · Palantir". Rest your
+mouse on it and it grows into a card with a "Log this job" button. One click
+writes the company, job title, today's date, a status ("Applied") and the link
+to the posting into the next empty row of your sheet.
+
+It isn't on the Chrome Web Store, so you load it by hand. It takes about
+5 minutes.
+
+
+WHAT YOU NEED
+-------------
+
+- Chrome on a computer (Windows or Mac). It doesn't work on phones.
+- Chrome signed in with your Google account (the profile picture at the top
+  right of Chrome). Job Logger uses that account to reach your sheet, so it
+  has to be an account that can edit the sheet.
+- A Google Sheet where you track applications, with columns for:
+    Company, Role (job title), Date applied, Status, and Link.
+  If you don't have a Link column, add one (just a header called "Link").
+  Your columns can have other names and be in any order: you match them up in
+  setup.
+
+
+1. UNZIP IT
+-----------
+
+Unzip JobLogger.zip somewhere you'll keep it, like your Documents folder.
+Don't delete or move that folder afterwards: Chrome runs the extension from
+there.
+
+
+2. LOAD IT INTO CHROME
+----------------------
+
+1. In Chrome, go to:  chrome://extensions
+2. Turn on "Developer mode" (switch at the top right).
+3. Click "Load unpacked" (top left).
+4. Pick the "JobLogger" folder you unzipped (the one with manifest.json in it).
+5. Job Logger appears in the list. Click the puzzle-piece icon in Chrome's
+   toolbar and pin Job Logger so its orange icon is always visible.
+
+Chrome will say Job Logger can "read and change all your data on all
+websites". It needs that to spot job pages on any company's careers site.
+It only reacts on pages that look like a job posting or application form, and
+the only thing it ever sends anywhere is the row it writes to your own sheet.
+
+
+3. SET IT UP (ONCE)
+-------------------
+
+Right-click the orange Job Logger icon in Chrome's toolbar and choose
+"Options". That opens the setup page.
+
+1. Paste your sheet's link and click "Load sheet". Pick the tab.
+
+2. Google asks you to sign in and allow access. You will see
+   "Google hasn't verified this app". That's expected: this is a small
+   personal project that hasn't been through Google's review. Click
+   "Advanced", then "Go to Job Logger (unsafe)", then allow it.
+
+   The permission is "See, edit, create and delete all your Google Sheets
+   spreadsheets". Google doesn't offer a narrower one for extensions. Job
+   Logger only writes to the one sheet you pick here, and only the five
+   columns you map.
+
+3. Check the column matches (it guesses them from your header row). Pick the
+   status word to write. If your Status column has a dropdown, you choose from
+   its words. If not, it's "Applied", and you can type a different one.
+
+4. Look at the preview of the next row, then click "Save setup".
+
+
+4. USE IT
+---------
+
+- Open a job posting or application form. The pill shows in the top-left
+  corner once it has read the job.
+- Rest your mouse on it (or click it) to see the row it will write, then click
+  "Log this job". Nothing is written until you click.
+- Made a mistake? Click "Undo" within 10 seconds and the row goes back exactly
+  as it was.
+- An amber dot means it needs you: the title or company wasn't on the page, or
+  it wants you to check a company name. Fill it in and save. For company names
+  it remembers your answer for that site.
+- "Already in row 12" means that job is already in your sheet, so nothing new
+  gets added.
+- The card in the way? Its "⋯" menu can move it to the right, or hide it on
+  that site. The toolbar icon always opens the same card.
+
+
+UPDATING
+--------
+
+When you get a new version: replace the old folder's contents with the new
+ones, then go to chrome://extensions and click the reload arrow on Job Logger.
+Your setup is kept.
+
+
+REMOVING IT
+-----------
+
+chrome://extensions → Job Logger → Remove. To also take away its sheet access:
+myaccount.google.com → Security → "Your connections to third-party apps and
+services" → Job Logger → remove access.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+- No pill on a job page: open the extension's Details in chrome://extensions
+  and check that "Site access" is "On all sites". Or click the toolbar icon.
+- "Not saved": usually Chrome isn't signed in, or you're offline. Fix that and
+  click "Retry". The job waits on the card until it's saved.
+- Chrome says to turn off developer-mode extensions: just keep it.

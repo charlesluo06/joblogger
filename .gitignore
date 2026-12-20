@@ -17,3 +17,6 @@ __pycache__/
 .venv/
 .claude/
 .impeccable/
+
+# zip built for friends (docs/install-for-friends.txt)
+dist/
