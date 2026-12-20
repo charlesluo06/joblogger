@@ -31,7 +31,7 @@ When a page is missing the title or company, or a Workday company needs confirmi
 
 ### Q5. Undo lives in the pill after logging
 
-After you click Log the pointer is still on the card, so the full card stays while you're there. Once you leave, it shrinks right away even if the Undo time isn't over. The pill then reads **Logged · Undo 5s**, with the countdown. Undo is its own clearly separated button inside the pill, and clicking it undoes the log. When the 7 seconds are over, the pill settles to **Logged · row 49** with a green check.
+After you click Log the pointer is still on the card, so the full card stays while you're there. Once you leave, it shrinks right away even if the Undo time isn't over. The pill then reads **Logged · Undo 5s**, with the countdown. Undo is its own clearly separated button inside the pill, and clicking it undoes the log. When the 10 seconds are over (raised from 7 on 2026-12-20, once the card shrank out of the way), the pill settles to **Logged · row 49** with a green check.
 
 | Option | UX | Correctness | Risk | Cost |
 |---|---|---|---|---|

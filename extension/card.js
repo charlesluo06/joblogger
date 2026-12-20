@@ -23,7 +23,7 @@ let menuOpen = false;
 /** Which side of the page the card sits on (reader.js places the frame; this only picks the slide direction). */
 let side = "left";
 /** @type {any} */ let undoTimer = null;
-const UNDO_SECONDS = 7;
+const UNDO_SECONDS = 10;
 
 const REASONS = {
   "signed-out": ["Your Google sign-in expired, so I couldn't reach your sheet. Sign in again and I'll save this row.", "Sign in again"],
