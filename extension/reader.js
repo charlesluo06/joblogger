@@ -63,23 +63,31 @@
     /** @type {HTMLIFrameElement|null} */ frame: null,
     dismissed: "",
     key: "",
+    creating: false,
     async update(msg) {
       const key = msg.view?.job?.url || location.href;
       if (!msg.show || this.dismissed === key) return this.remove();
       this.key = key;
       if (this.frame?.isConnected) return this.frame.contentWindow?.postMessage({ jobLogger: "refresh" }, CARD_ORIGIN);
-      const code = await chrome.runtime.sendMessage({ type: "cardNonce" }).catch((e) => ({ ok: false, error: String(e) }));
-      if (msg.debug) document.documentElement.dataset.jobLoggerCard = JSON.stringify({ code: code?.ok ? "ok" : code });
-      if (!code?.ok || this.frame?.isConnected) return;
-      const f = document.createElement("iframe");
-      f.src = `${chrome.runtime.getURL("card.html")}#${code.nonce}`;
-      f.title = "Job Logger";
-      f.setAttribute("allowtransparency", "true");
-      f.style.cssText = "all:initial;position:fixed;top:4px;width:372px;height:0;border:0;z-index:2147483647;" +
-        "background:transparent;color-scheme:normal;display:block;visibility:visible;opacity:1;transform:none;";
-      await placeCard(f);
-      document.documentElement.append(f);
-      this.frame = f;
+      // The page reads itself several times while loading; only the first read may make the card.
+      if (this.creating) return;
+      this.creating = true;
+      try {
+        const code = await chrome.runtime.sendMessage({ type: "cardNonce" }).catch((e) => ({ ok: false, error: String(e) }));
+        if (msg.debug) document.documentElement.dataset.jobLoggerCard = JSON.stringify({ code: code?.ok ? "ok" : code });
+        if (!code?.ok) return;
+        const f = document.createElement("iframe");
+        f.src = `${chrome.runtime.getURL("card.html")}#${code.nonce}`;
+        f.title = "Job Logger";
+        f.setAttribute("allowtransparency", "true");
+        f.style.cssText = "all:initial;position:fixed;top:4px;width:372px;height:0;border:0;z-index:2147483647;" +
+          "background:transparent;color-scheme:normal;display:block;visibility:visible;opacity:1;transform:none;";
+        placeCard(f);
+        document.documentElement.append(f);
+        this.frame = f;
+      } finally {
+        this.creating = false;
+      }
     },
     remove() {
       this.frame?.remove();
@@ -91,20 +99,28 @@
   /**
    * Which side the card sits on. Left by default: autofill extensions like Simplify dock their panel on the
    * right on the same top layer, and whichever is added last covers the other. The card's menu flips it.
+   * Read once at start and kept up to date, so placing the card never waits.
    */
-  async function placeCard(f) {
-    const { cardSide = "left" } = await chrome.storage.local.get("cardSide");
-    f.style.left = cardSide === "left" ? "4px" : "auto";
-    f.style.right = cardSide === "left" ? "auto" : "4px";
+  let cardSide = "left";
+  chrome.storage.local.get("cardSide").then((r) => { cardSide = r.cardSide || "left"; if (card.frame) placeCard(card.frame); }).catch(() => {});
+  function placeCard(f) {
+    f.style.setProperty("left", cardSide === "left" ? "4px" : "auto", "important");
+    f.style.setProperty("right", cardSide === "left" ? "auto" : "4px", "important");
   }
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.cardSide && card.frame) placeCard(card.frame);
+    if (area !== "local" || !changes.cardSide) return;
+    cardSide = changes.cardSide.newValue || "left";
+    if (card.frame) placeCard(card.frame);
   });
 
   // Only our own frame may size or close the card: a page can't fake event.source.
   addEventListener("message", (e) => {
     if (!card.frame || e.source !== card.frame.contentWindow || e.origin !== CARD_ORIGIN) return;
     if (e.data?.jobLogger === "height") card.frame.style.height = `${Math.min(Number(e.data.height) || 0, innerHeight - 8)}px`;
+    if (e.data?.jobLogger === "side") {
+      cardSide = e.data.side === "right" ? "right" : "left";
+      placeCard(card.frame);
+    }
     if (e.data?.jobLogger === "close") {
       card.dismissed = card.key;
       card.remove();

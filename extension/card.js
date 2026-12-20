@@ -306,6 +306,7 @@ async function flipSide() {
   menuOpen = false;
   side = side === "left" ? "right" : "left";
   document.body.classList.toggle("right", side === "right");
+  toPage({ type: "side", side }); // move now; the saved choice reaches other tabs through storage
   await chrome.storage.local.set({ cardSide: side });
   render();
 }
