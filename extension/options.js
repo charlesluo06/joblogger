@@ -194,6 +194,56 @@ async function renderHidden() {
   }));
 }
 
+// ---------- trial counts (task 9) ----------
+// Kept on this laptop only (chrome.storage.local "counts"); "countsSince" is when the current count started.
+
+const COUNT_LINES = [
+  ["logs", "Jobs logged"],
+  ["duplicatesStopped", "Duplicates stopped"],
+  ["undos", "Undo used"],
+  ["formUsed:title", "Fill-in form: title missing"],
+  ["formUsed:company", "Fill-in form: company missing"],
+  ["formUsed:both", "Fill-in form: both missing"],
+  ["formUsed:confirm", "Fill-in form: check the company"],
+  ["formUsed:user", "Fill-in form: “Edit first” clicked"],
+  ["companyTyped", "Company typed or changed"],
+  ["titleTyped", "Title typed or changed"],
+  ["suggestionConfirmed", "Company suggestion confirmed as shown"],
+  ["suggestionChanged", "Company suggestion changed"],
+  ["sitesHidden", "Card hidden on a site"],
+];
+
+async function renderCounts() {
+  const { counts = {}, countsSince } = await chrome.storage.local.get(["counts", "countsSince"]);
+  el("countsSince").textContent = countsSince
+    ? `Since ${new Date(countsSince).toLocaleDateString()} (${Math.floor((Date.now() - Date.parse(countsSince)) / 86400000)} days). Only on this laptop.`
+    : "Since Job Logger was installed. Only on this laptop.";
+  const failed = Object.keys(counts).filter((k) => k.startsWith("failed:")).map((k) => [k, `Not saved (${k.slice(7)})`]);
+  const known = new Set(COUNT_LINES.map(([k]) => k));
+  const other = Object.keys(counts).filter((k) => !known.has(k) && !k.startsWith("failed:")).map((k) => [k, k]);
+  el("counts").replaceChildren(...[...COUNT_LINES, ...failed, ...other].map(([k, label]) => {
+    const li = document.createElement("li");
+    li.append(Object.assign(document.createElement("span"), { textContent: label }),
+      Object.assign(document.createElement("strong"), { textContent: String(counts[k] || 0) }));
+    return li;
+  }));
+}
+
+let resetArmed = false;
+el("countsReset").addEventListener("click", async () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    el("countsResetNote").hidden = false;
+    setTimeout(() => { resetArmed = false; el("countsResetNote").hidden = true; }, 5000);
+    return;
+  }
+  resetArmed = false;
+  el("countsResetNote").hidden = true;
+  await chrome.storage.local.set({ counts: {}, countsSince: new Date().toISOString() });
+  renderCounts();
+});
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.counts) renderCounts(); });
+
 function showSaved(setup) {
   el("saved").textContent = setup?.savedAt ? `Saved ${new Date(setup.savedAt).toLocaleString()}` : "Not saved yet";
 }
@@ -218,6 +268,7 @@ el("save").addEventListener("click", async () => {
   state.saved = setup || null;
   showSaved(setup);
   renderHidden();
+  renderCounts();
   if (setup?.sheetId) {
     el("link").value = `https://docs.google.com/spreadsheets/d/${setup.sheetId}/edit`;
     if (setup.statusWord) state.statusWord = setup.statusWord;

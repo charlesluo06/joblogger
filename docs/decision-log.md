@@ -60,6 +60,8 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B23 | Data a one-page app leaves behind | The data's title must also be shown on the page; otherwise it is stale |
 | **Task 7: card and popup** | | |
 | B24 | How the card sits on a page, and who may log | A frame holding card.html; it must claim a one-time code before the worker takes a log from it |
+| **Task 9: the trial** | | |
+| B25 | Counting the trial honestly | Count at Save, not when the form appears; check the counts against the sheet with a separate read-only script |
 
 ---
 
@@ -792,3 +794,24 @@ Entries B13–B17 came from task 2.
 - The setup page follows the canvas (numbered steps, columns three across), and warns when Chrome's site access is limited.
 - The duplicate check never matches a half-read job by name.
 - `setup/sheet_diff.py restore` cleans test rows from the copy.
+
+## Task 9: the trial (2026-12-20)
+
+### B25. Counting the trial honestly
+
+**Question.** The trial needs numbers (PRD success measures): how often the fill-in form was needed, how often Charles typed a field, and whether the counts can be trusted.
+
+**Options.**
+- Count when the fill-in form appears.
+- **Count when the fill-in form is saved (chosen).**
+- Don't count; work it out from the sheet afterwards.
+
+**Evidence.** The card is rebuilt on every page load, so a form page that needs input shows the form again on each reload and each new tab. Counting on appearance would count one job several times. The sheet alone can't say which cells were typed and which were filled in.
+
+**Choice and reason.**
+- The card sends its counts at Save. It reports which form it was (title, company, both, check the company, Edit first), and whether the company and title differ from what it had filled in. For "check the company" it reports whether the suggestion was kept or changed.
+- The worker accepts only a fixed list of count names from the card, and counts go through a queue so two at once can't lose one.
+- The old "companies confirmed" count is gone. It went up on every typed company, so it mixed confirms with corrections.
+- The setup page shows the counts and can start a new count, recording the start date.
+- `tools/task9/trial_check.py` reads the real sheet with its own sign-in. Rows with a Link were logged by the tool, rows without one were typed by hand. It also lists duplicates that got through, by link or by company and role. So the counts are checked against the sheet, not taken on the extension's word.
+- Rows corrected afterwards can't be counted by the extension. Charles notes them in `docs/trial.md`.

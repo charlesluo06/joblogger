@@ -326,10 +326,25 @@ async function logNow(j) {
   render();
 }
 
+/**
+ * Trial counts for one use of the fill-in form (task 9): which form it was, and which fields were typed
+ * rather than left as filled in. A company suggestion is either confirmed as shown or changed.
+ */
+function formCounts(why, company, title) {
+  const shownCompany = job?.company ?? job?.suggestion?.company ?? "";
+  const shownTitle = job?.title ?? job?.suggestion?.title ?? "";
+  const names = [`formUsed:${why}`];
+  if (why === "confirm") names.push(company === shownCompany.trim() ? "suggestionConfirmed" : "suggestionChanged");
+  else if (company !== shownCompany.trim()) names.push("companyTyped");
+  if (title !== shownTitle.trim()) names.push("titleTyped");
+  return names;
+}
+
 async function save(company, title) {
   company = company.trim();
   title = title.trim();
   if (!company || !title) return;
+  send({ type: "countEvent", names: formCounts(state.why, company, title) }).catch(() => {});
   const typedCompany = job?.memoryKey && (job.companyStatus !== "found" || company !== job.company);
   if (typedCompany) await send({ type: "confirmCompany", memoryKey: job.memoryKey, company }).catch(() => {});
   job = { ...(job || { url: info?.tabUrl }), company, title, companyStatus: "found", titleStatus: "found" };

@@ -5,7 +5,7 @@
  * live in chrome.storage.local.
  *
  * Messages: loadSetup (read only), saveSetup, unhideSite (task 4); logJob, undo (task 5);
- * pageRead, tabView, confirmCompany (task 6); preview, hideSite (task 7).
+ * pageRead, tabView, confirmCompany (task 6); preview, hideSite (task 7); countEvent (task 9).
  */
 importScripts("normalize.js", "sheet.js", "extract.js", "tabs.js");
 const G = /** @type {any} */ (globalThis);
@@ -58,12 +58,22 @@ async function pushView(tabId, tabUrl) {
   chrome.tabs.sendMessage(tabId, { type: "tabJob", ...v, debug: !!debug }, { frameId: 0 }).catch(() => {});
 }
 
-/** Trial counts (task 9), kept on the laptop only. */
-async function count(name) {
-  const { counts = {} } = await chrome.storage.local.get("counts");
-  counts[name] = (counts[name] || 0) + 1;
-  await chrome.storage.local.set({ counts });
+/**
+ * Trial counts (task 9), kept on the laptop only; the setup page shows them and can start a new count.
+ * Writes go through memQueue so two events at once can't lose one.
+ */
+function count(name) {
+  return memQueue(async () => {
+    const { counts = {} } = await chrome.storage.local.get("counts");
+    counts[name] = (counts[name] || 0) + 1;
+    await chrome.storage.local.set({ counts });
+  });
 }
+/** What the card may count from the fill-in form (PLAN task 9). Anything else is refused. */
+const CARD_COUNTS = new Set([
+  "formUsed:title", "formUsed:company", "formUsed:both", "formUsed:confirm", "formUsed:user",
+  "companyTyped", "titleTyped", "suggestionConfirmed", "suggestionChanged",
+]);
 
 /** A Google token from Chrome's own sign-in. interactive=true may show Google's consent window once. */
 async function getToken(interactive) {
@@ -222,7 +232,12 @@ const handlers = {
       const tabId = Number(key.slice(4));
       await updateEntry(tabId, (entry) => entry && { ...Tabs.applyConfirmed(entry, msg.memoryKey, company), page: entry.page });
     }
-    await count("companiesConfirmed");
+    return { ok: true };
+  },
+  /** The card counts what happened in its fill-in form (task 9). */
+  async countEvent(msg) {
+    const names = (Array.isArray(msg.names) ? msg.names : []).filter((n) => CARD_COUNTS.has(n));
+    for (const n of names) await count(n);
     return { ok: true };
   },
   async unhideSite(msg) {
