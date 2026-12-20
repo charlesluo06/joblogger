@@ -97,8 +97,9 @@ function render() {
     el("statusWord").replaceChildren(...words.map((w) => new Option(w, w, false, w === state.statusWord)));
     el("statusNote").textContent = "These are the choices in your Status column's dropdown.";
   } else {
-    el("statusWordText").value = state.statusWord;
-    el("statusNote").textContent = "Your Status column has no dropdown, so type the word to write.";
+    // No dropdown: start from "Applied" (or the word saved before); it's a normal text box, so it can be changed.
+    el("statusWordText").value = state.statusWord || "Applied";
+    el("statusNote").textContent = "Your Status column has no dropdown. Job Logger writes this word; change it if you use a different one.";
   }
 
   renderWarnings();
