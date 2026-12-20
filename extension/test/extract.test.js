@@ -140,3 +140,20 @@ test("job signals: structured data, hiring frame, resume field; silent on a plai
   assert.ok(jobSignals(snap({ form: { resumeField: true } })).isForm);
   assert.equal(jobSignals(snap({})).isJob, false);
 });
+
+test("task 6: a site heading ending in Careers is never a job title (Jobvite form)", () => {
+  const r = extract(snap({ url: "https://jobs.jobvite.com/panynj/job/o34cBfwE/apply",
+    tabTitle: "Port Authority of NY & NJ Careers", headings: ["Port Authority of NY & NJ Careers"] }));
+  assert.equal(r.titleStatus, "missing");
+});
+
+test("task 6: data left behind by Workday's in-page move loses its title, keeps its company", () => {
+  const r = extract(snap({ url: "https://nvidia.wd5.myworkdayjobs.com/en-US/x/job/A/Systems_JR2023492",
+    tabTitle: "NVIDIA 2027 Internships: Systems Software Engineering",
+    headings: ["CAREERS AT NVIDIA", "NVIDIA 2027 Internships: Systems Software Engineering"],
+    jsonld: [jobLd("NVIDIA 2027 Internships: Software Engineering", "2100 NVIDIA USA")] }));
+  assert.equal(r.title, "NVIDIA 2027 Internships: Systems Software Engineering");
+  assert.equal(r.titleBy, "title-split");
+  assert.equal(r.companyStatus, "confirm");
+  assert.equal(r.suggestion.company, "NVIDIA");
+});

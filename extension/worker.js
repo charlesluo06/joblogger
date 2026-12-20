@@ -4,13 +4,56 @@
  * Chrome may stop this worker at any time, so nothing is kept only in memory: setup and hidden sites
  * live in chrome.storage.local.
  *
- * Messages (task 4): loadSetup (read only), saveSetup, unhideSite.
+ * Messages: loadSetup (read only), saveSetup, unhideSite (task 4); logJob, undo (task 5);
+ * pageRead, tabView, confirmCompany (task 6).
  */
-importScripts("normalize.js", "sheet.js");
-const { loadSetup, sheetIdFrom, FIELDS, logJob, undoLog, serial } = /** @type {any} */ (globalThis).JobLoggerSheet;
+importScripts("normalize.js", "sheet.js", "extract.js", "tabs.js");
+const G = /** @type {any} */ (globalThis);
+const { loadSetup, sheetIdFrom, FIELDS, logJob, undoLog, serial } = G.JobLoggerSheet;
+const { extract, siteKeyOf } = G.JobLoggerExtract;
+const Tabs = G.JobLoggerTabs;
 
 /** One write at a time (task 5): two fast clicks can never pick the same row. */
 const queue = serial();
+/** One tab-memory change at a time (task 6): the top page and its frames report at once. */
+const memQueue = serial();
+
+/*
+ * Per-tab memory (task 6), in session storage so it survives the worker being stopped and is gone when
+ * Chrome closes. Key "tab:<id>" holds { job, maybe, page }: job and maybe as in tabs.js; page = what the
+ * current top address has shown so far ({ url, isJob, isForm }), reset whenever the address changes.
+ */
+const tabKey = (tabId) => `tab:${tabId}`;
+async function getEntry(tabId) {
+  return (await chrome.storage.session.get(tabKey(tabId)))[tabKey(tabId)] || null;
+}
+/** Change one tab's memory through the queue; fn gets the entry and returns the new one. */
+function updateEntry(tabId, fn) {
+  return memQueue(async () => {
+    const next = await fn(await getEntry(tabId));
+    await chrome.storage.session.set({ [tabKey(tabId)]: next });
+    return next;
+  });
+}
+
+/** What the card on this tab's top page should show now, and whether to show it at all. */
+async function tabView(tabId, tabUrl) {
+  const entry = await getEntry(tabId);
+  const view = Tabs.view(entry, tabUrl);
+  const page = entry?.page?.url === tabUrl ? entry.page : { isJob: false, isForm: false };
+  const { hiddenSites = [] } = await chrome.storage.local.get("hiddenSites");
+  const hidden = hiddenSites.includes(siteKeyOf(tabUrl));
+  // The card shows on postings and forms (PLAN "When the card appears"); never on a hidden site.
+  const show = !hidden && (page.isJob || page.isForm);
+  return { view, show, hidden, page };
+}
+
+/** Tell the tab's top page (frame 0) what to show. The page may be gone; that's fine. */
+async function pushView(tabId, tabUrl) {
+  const v = await tabView(tabId, tabUrl);
+  const { debug } = await chrome.storage.local.get("debug");
+  chrome.tabs.sendMessage(tabId, { type: "tabJob", ...v, debug: !!debug }, { frameId: 0 }).catch(() => {});
+}
 
 /** Trial counts (task 9), kept on the laptop only. */
 async function count(name) {
@@ -97,6 +140,49 @@ const handlers = {
     }
     return res;
   },
+  /**
+   * A page or frame read itself (reader.js). Read it with the company memory, fold it into the tab's
+   * memory with the complete-beats-incomplete rules, then tell the top page what to show.
+   */
+  async pageRead(msg, sender) {
+    const tabId = sender.tab?.id, tabUrl = sender.tab?.url;
+    if (tabId == null || !tabUrl) return { ok: false };
+    const { companyMemory = {} } = await chrome.storage.local.get("companyMemory");
+    const now = Date.now();
+    const read = Tabs.stamp(extract(msg.snap, companyMemory), msg.snap, tabUrl, now);
+    await updateEntry(tabId, (entry) => {
+      const next = Tabs.remember(entry, read, !!msg.quiet, now);
+      let page = entry?.page?.url === tabUrl ? entry.page : { url: tabUrl, isJob: false, isForm: false };
+      if (!msg.quiet) page = { url: tabUrl, isJob: page.isJob || !!msg.signals?.isJob, isForm: page.isForm || !!msg.signals?.isForm };
+      return { ...next, page };
+    });
+    await pushView(tabId, tabUrl);
+    return { ok: true };
+  },
+  /** The card and popup ask what this tab holds (task 7). */
+  async tabView(msg, sender) {
+    const tabId = msg.tabId ?? sender.tab?.id;
+    const tab = await chrome.tabs.get(tabId);
+    return tabView(tabId, tab.url);
+  },
+  /**
+   * Charles confirmed or typed a company for a page's data name. Remember it for that site and name
+   * (extract.js rule 3b), and apply it to every open tab holding a read with the same key.
+   */
+  async confirmCompany(msg) {
+    const company = String(msg.company || "").trim();
+    if (!msg.memoryKey || !company) return { ok: false, reason: "incomplete" };
+    const { companyMemory = {} } = await chrome.storage.local.get("companyMemory");
+    companyMemory[msg.memoryKey] = company;
+    await chrome.storage.local.set({ companyMemory });
+    const all = await chrome.storage.session.get(null);
+    for (const key of Object.keys(all).filter((k) => k.startsWith("tab:"))) {
+      const tabId = Number(key.slice(4));
+      await updateEntry(tabId, (entry) => entry && { ...Tabs.applyConfirmed(entry, msg.memoryKey, company), page: entry.page });
+    }
+    await count("companiesConfirmed");
+    return { ok: true };
+  },
   async unhideSite(msg) {
     const { hiddenSites = [] } = await chrome.storage.local.get("hiddenSites");
     await chrome.storage.local.set({ hiddenSites: hiddenSites.filter((s) => s !== msg.site) });
@@ -104,11 +190,30 @@ const handlers = {
   },
 };
 
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];
   if (!handler) return reply({ ok: false, reason: "unknown-message" });
-  handler(msg).then(reply, (e) => reply({ ok: false, reason: "other", detail: String(e) }));
+  handler(msg, sender).then(reply, (e) => reply({ ok: false, reason: "other", detail: String(e) }));
   return true; // the reply comes later
+});
+
+// A tab opened from another tab (Apply opens a new tab) starts with a copy of the opener's job.
+chrome.tabs.onCreated.addListener((tab) => {
+  if (tab.id == null || tab.openerTabId == null) return;
+  const opener = tab.openerTabId;
+  getEntry(opener).then((openerEntry) => {
+    if (!openerEntry) return;
+    const copy = { job: openerEntry.job ?? null, maybe: openerEntry.maybe ?? null };
+    return updateEntry(tab.id, (own) => {
+      const kept = Tabs.copyToNewTab(copy, own);
+      return { ...kept, page: own?.page ?? null };
+    });
+  });
+});
+
+// A closed tab's memory goes with it.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  memQueue(() => chrome.storage.session.remove(tabKey(tabId)));
 });
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());

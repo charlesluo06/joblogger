@@ -19,6 +19,11 @@ const colLetter = (i) => { let s = ""; for (let n = i + 1; n > 0; n = Math.floor
 const today = () => { const d = new Date(); return [d.getMonth() + 1, d.getDate(), d.getFullYear() % 100].map((n) => String(n).padStart(2, "0")).join("/"); };
 const send = (msg) => chrome.runtime.sendMessage(msg);
 
+// Debug switch for tests (task 6): options.html?debug=1 makes each page show what the card would hold in a
+// data-job-logger attribute; ?debug=0 turns it off. Never on by default.
+const debugParam = new URLSearchParams(location.search).get("debug");
+if (debugParam !== null) chrome.storage.local.set({ debug: debugParam === "1" });
+
 function showError(reason, detail) {
   const box = el("loadError");
   box.hidden = false;

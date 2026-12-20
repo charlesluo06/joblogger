@@ -35,7 +35,8 @@
   // A "company" holding role words is a title cut in the wrong place (task 2: Textron "Software Engineer I (346600)").
   const ROLE_WORDS = /\b(interns?|internships?|engineer|engineering|developer|development|co-op|analyst|scientist|designer|programmer)\b/i;
   // Page headings that are not job titles, so they can't confirm a split (task 2: Taleo's "Job Description").
-  const GENERIC_HEADING = /^(job description|job details|job application|application( form)?|apply( for this job)?|careers?( at .*)?|jobs?|sign in|log in)$/i;
+  // Task 6: a site heading like "Port Authority of NY & NJ Careers" (tab title and heading on Jobvite's form) is not a job title.
+  const GENERIC_HEADING = /^(job description|job details|job application|application( form)?|apply( for this job)?|careers?( at .*)?|jobs?|sign in|log in|.+\s(careers?|jobs|job openings|careers? site|career opportunities))$/i;
   // Tab-title endings that belong to the site, not the job (task 2: Workable "... - Application", Tesla "... Application").
   const TAB_SUFFIX = /\s*(?:[-|\u2013\u2014]\s*)?(?:job )?(?:application|apply)$/i;
   const LEGAL_ENDINGS = /^(inc\.?|incorporated|ltd\.?|limited|llc|l\.l\.c\.|corp\.?|corporation|company|co\.?|usa|us|plc|gmbh|lp|llp|wfoe)$/i;
@@ -160,6 +161,20 @@
     return key.length > 0 && visible.includes(key);
   }
 
+  /**
+   * Task 6: is the data's job title the job this page shows? Workday moves between jobs without loading a
+   * page and leaves the first job's data behind, so data whose title is in neither the tab title nor a
+   * heading is stale. A page that shows no title or heading at all can't be checked, so it passes.
+   */
+  function titleShown(title, snap) {
+    const tab = cleanText(snap.tabTitle || "");
+    const parts = [tab, ...tab.split(/\s+(?:[-|@\u2013\u2014]|at)\s+/i), ...(snap.headings || [])];
+    const shown = parts.map((t) => normalize(trimIds(cleanText(t || "")))).filter(Boolean);
+    if (!shown.length) return true;
+    const key = normalize(trimIds(cleanText(title)));
+    return shown.some((s) => s.includes(key) || (s.length > 8 && key.includes(s)));
+  }
+
   // ---------- confirm-once memory (task 2: every site, not only Workday) ----------
 
   // Hiring sites that hold many companies under one address: the first path part names the company.
@@ -198,7 +213,8 @@
       suggestion: /** @type {{company?: string, title?: string}} */ ({}), siteKey, memoryKey };
 
     // Title: structured data first (rules 1 and 4).
-    const sTitle = s?.title ? trimIds(cleanText(s.title)) : "";
+    // Stale data (task 6) loses its title; its company still names this site's employer.
+    const sTitle = s?.title && titleShown(s.title, snap) ? trimIds(cleanText(s.title)) : "";
     if (sTitle) { read.title = sTitle; read.titleStatus = "found"; read.titleBy = s?.by ?? null; }
 
     // Company: structured, unless it is (or may be) an entity name (rule 2).

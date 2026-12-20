@@ -55,6 +55,9 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | **Task 5: sheet writer** | | |
 | B20 | How the five cells are written and undone | Typed cell updates in one call; Undo restores contents and formatting |
 | B21 | The logo | A: an orange tile holding a sheet whose bottom row is green with a check |
+| **Task 6: reading and remembering** | | |
+| B22 | What a tab remembers between the posting and the form | A job slot plus a same-site "maybe" slot; the same job keeps the posting's link |
+| B23 | Data a one-page app leaves behind | The data's title must also be shown on the page; otherwise it is stale |
 
 ---
 
@@ -684,3 +687,46 @@ Entries B13–B17 came from task 2.
 **Why A.** It shows what the tool does: a new row lands in your sheet. The solid orange tile reads at 16 px on both light and dark toolbars, where B's dark tile and C's outline fade. The cost is a second colour (the green "just written" row from the card), next to the single orange accent.
 
 **Files.** `extension/icons/logo.svg` (48 and 128 px) and `logo-small.svg` (16 and 32 px, fewer shapes and no thin lines). `tools/make_icons.js` turns them into the PNGs with headless Chrome.
+
+---
+
+## Task 6: reading and remembering (2026-12-20)
+
+### B22. What a tab remembers between the posting and the form
+
+**Question.** The form page often names no job (Lever's /apply, Workday's sign-in step, a new tab). What does the card show there, and which link does it log?
+
+**Choice** (`extension/tabs.js`, worker in `worker.js`, page script `reader.js`).
+- **Each tab remembers a job** from pages with a job signal. Complete beats incomplete: a page with less never replaces more.
+- **The same job read again keeps the posting's link.** On the first try the form's complete read (Lever /apply, Workday /apply) replaced the posting and logged the form's address. Now it only fills in missing values.
+- **A different title is a different job** and always wins.
+- **A "maybe" slot** for postings with no job signal at all (Tesla, Apple, Oracle, Rippling), where the tab title equals the heading. It's offered only on a form on the same site, because any page can look like that.
+- **A new tab gets a copy** of its opener's memory.
+- **A remembered job is offered for one hour.** Closing the tab drops it.
+- **Frames report too.** A frame's job is linked to the tab's address, because the frame's own address names the form, not the job.
+
+**Evidence.**
+- **Replay** (`tools/task6/replay.js`) plays task 2's 22 saved posting→form pairs through the extension's own code:
+  - **0 wrong.** 21 of 22 form pages show the posting's job and link. The rest ask for a company the page never gives, as on a first visit in task 2. Apple's form is a sign-in on another site, so nothing is offered there.
+  - Before the "maybe" slot, Tesla ×2, EGSD and Rippling showed nothing. Before "same job keeps the link", the forms logged their own address.
+  - The replay also found a reading bug: "Port Authority of NY & NJ Careers" was taken as a title. Headings ending in Careers or Jobs are now generic.
+- **Real pages in Chrome** (read through a test switch, `options.html?debug=1`):
+
+| Check | Result |
+|---|---|
+| Posting → form in the same tab (Pivotal, Lever) | Posting's job and link, "from the job page you just left" |
+| Posting → form in a new tab (Cisco, Ctrl+click Apply) | Same, copied from the opener |
+| Greenhouse frame on a company site (SambaNova, no job data on the page itself) | Job read from inside the frame, linked to the company page |
+| Workday apply step (NVIDIA "Sign In") | Posting's job and link |
+| Second NVIDIA job | Same company-memory key as the first, so after one confirm it reads as complete |
+
+### B23. Data a one-page app leaves behind
+
+**Problem (found on the real page).** Workday moves between jobs without loading a page, and it leaves the first job's data block in place. After clicking a second NVIDIA job, the address, tab title and heading all named job 2, but the data still said job 1. The card showed job 1.
+
+**Choice.** The data's title counts only if it's also shown on the page: in the tab title (or one of its parts) or a heading. Otherwise the title is ignored and found the usual way. The company is kept, since stale data on the same site still names the same employer.
+
+**Evidence.**
+- After the fix, the same click shows job 2 with its own link.
+- Task 2's score is unchanged.
+- Of the 28 saved frames with job data, only Microsoft's sign-in step now skips its data title. It shows neither the title nor a heading, and the replay still shows the right job there from the posting.
