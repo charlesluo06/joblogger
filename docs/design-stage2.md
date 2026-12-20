@@ -26,9 +26,9 @@ Look: warm tinted popup background, white rounded cards, Nunito (rounded sans), 
 2. **Title missing (fill-in):** why it's missing, the new row with the title cell as an input, Save row N. Nothing is written until saved.
 3. **Already logged:** the existing row and its date, "nothing new was added", a button to open that row.
 4. **Logged from the form page:** like 1, plus a note that the job came from the job page seen earlier in the tab.
-5. **Unknown site:** the log still happens; a second card asks whether to add the site (Add site / Not now) and says Chrome will ask permission for that one site.
+5. ~~**Unknown site:** the log still happens; a second card asks whether to add the site (Add site / Not now) and says Chrome will ask permission for that one site.~~ Dropped 2026-12-19 (docs/plan-interrogate-grill.md): the tool reads all sites, so there is nothing to add. Replaced by a "Don't show on this site" item in the card's menu, and a **Confirm company** variant of state 2: the company cell is an input holding the suggestion (for example "NVIDIA" from "2100 NVIDIA USA"), with a note that it will be remembered for this site.
 6. **Sheet not reachable:** "Not saved yet", plain reason (for example sign-in expired), the waiting job, one button (Sign in again); the job stays until saved.
-7. **Setup page (browser tab, once):** Google account (sheets only, no email), sheet link and tab, a column for each of the five fields plus the status word, a preview of the next row, the job-site list, Save setup. Dates are MM/DD/YY.
+7. **Setup page (browser tab, once):** Google account (sheets only, no email), sheet link and tab, a column for each of the five fields plus the status word, a preview of the next row, the hidden-sites list (sites where "Don't show on this site" was chosen; was the job-site list), Save setup. Dates are MM/DD/YY.
 
 ## Open for later
 

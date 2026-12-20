@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Logger system design</title>
+<meta name="claude:search" content="An interactive system design diagram of Job Logger, a Chrome extension that logs a job application to a Google Sheet in one click. Click any box to read what that part does, what it keeps, which permission it needs and which task builds it, or step through one log from posting to sheet. Architecture diagram, data flow explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f8efe6,#1b1310);--panel:light-dark(#fff,#281d18);--ink:light-dark(#2a1d16,#f6ece4);--soft:light-dark(#6f5d52,#c3b1a5);
+--line:light-dark(#d9c7b8,#4a3a31);--zone:light-dark(#f1e3d6,#221814);--acc:light-dark(#c2410c,#fb8a4e);--accbg:light-dark(#fde7da,#3a2116);
+--ok:light-dark(#dcfce7,#163322);--okink:light-dark(#166534,#86efac)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800}
+.lede{color:var(--soft);max-width:68ch;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;background:var(--panel);border-radius:20px;padding:14px}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:640px;height:auto}
+figcaption{color:var(--soft);font-size:14px;padding:8px 6px 2px}
+.zone{fill:var(--zone)}
+.ztext{fill:var(--soft);font-size:13px;font-weight:700}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5;transition:stroke .15s,fill .15s}
+.node{cursor:pointer;outline:none}
+.node text{fill:var(--ink);font-size:14px;font-weight:800;pointer-events:none}
+.node .sub{fill:var(--soft);font-size:12px;font-weight:500}
+.node:hover rect,.node:focus-visible rect{stroke:var(--acc)}
+.node.sel rect{stroke:var(--acc);stroke-width:3}
+.node.on rect{fill:var(--accbg);stroke:var(--acc);stroke-width:3}
+.edge path{fill:none;stroke:var(--soft);stroke-width:1.6}
+.edge text{fill:var(--soft);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--zone);stroke-width:5px;stroke-linejoin:round}
+.edge.on path{stroke:var(--acc);stroke-width:3}
+.edge.on text{fill:var(--acc)}
+aside{background:var(--panel);border-radius:20px;padding:22px}
+aside h2{margin:0 0 4px;font-size:24px;line-height:1.15}
+aside .kind{color:var(--acc);font-weight:800;font-size:14px;margin:0 0 12px}
+dl{margin:0}dt{font-weight:800;font-size:14px;margin-top:14px}dd{margin:2px 0 0;color:var(--ink)}
+code{font-size:14px;background:var(--zone);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
+.steps{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+button{font:inherit;font-weight:800;min-height:44px;padding:0 18px;border-radius:999px;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.go{background:var(--acc);color:#fff}
+.ghost{background:var(--panel);color:var(--ink)}
+.steptext{flex:1 1 260px;background:var(--panel);border-radius:14px;padding:10px 14px;min-height:44px}
+.steptext b{color:var(--acc)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:8px}
+.fact{background:var(--panel);border-radius:16px;padding:16px 18px}
+.fact h3{margin:0 0 4px;font-size:17px}
+.fact p{margin:0;color:var(--soft)}
+.ok{background:var(--ok);color:var(--okink);border-radius:8px;padding:2px 8px;font-weight:800;font-size:14px}
+h2.sec{font-size:26px;margin:0 0 12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band wrap">
+<h1>Job Logger, one click from posting to sheet</h1>
+<p class="lede">The plan in one picture. Click any box to see what it does, what it keeps, which Chrome permission it needs and which build task makes it. Or press <b>Next step</b> to follow one log through the system.</p>
+
+<div class="grid">
+<figure>
+<div class="scroll"><svg id="dia" viewBox="0 0 1000 530" role="img" aria-label="Page scripts on the job page report the job to a background worker; the worker shows it in the card, and on Log it gets a token from Chrome sign-in and writes five cells to the sheet through the Sheets API."></svg></div>
+<figcaption>Only the background worker holds state and talks to Google. The page script, the card and the popup just report and display.</figcaption>
+</figure>
+
+<aside id="info" aria-live="polite"></aside>
+</div>
+
+<div class="steps">
+<button class="ghost" id="prev" type="button">Back</button>
+<button class="go" id="next" type="button">Next step</button>
+<div class="steptext" id="steptext">Press <b>Next step</b> to walk through logging one job.</div>
+</div>
+</header>
+
+<section class="band wrap">
+<h2 class="sec">What the design guarantees</h2>
+<div class="facts">
+<div class="fact"><h3>Nothing is written without your click</h3><p>The card can appear by itself, but only <b>Log this job</b> writes a row. Closing it logs nothing.</p></div>
+<div class="fact"><h3>Never a guessed company or title</h3><p>Missing or unclear (like Workday's "2100 NVIDIA USA") opens the fill-in form with a suggestion you confirm once per site.</p></div>
+<div class="fact"><h3>Five cells, nothing else</h3><p>Company, Role, Status, Applied, Link in one new row. Undo puts back exactly what was there, your Status formula included.</p></div>
+<div class="fact"><h3>Only the five cells leave the laptop</h3><p>Pages are read on your laptop. The only network calls go to the Sheets API. No email access, no cookies, no tab list.</p></div>
+</div>
+</section>
+
+<script>
+{
+const N=[
+{id:"reader",x:45,y:80,w:250,h:70,t:"Page script",s:"snapshot.js + extract.js",kind:"Runs inside every web page",
+does:"Builds a small page snapshot (address, tab title, structured job data, headings, form signs) and reads company and title from it. Stays silent unless the page shows job signals. Only the top page draws the card.",
+keeps:"Nothing. It reports \"this tab shows job X\" to the worker and forgets.",
+perm:"<code>host_permissions: https://*/*</code> (all sites). Chrome warns \"read and change all your data on all websites\".",
+task:"Task 2 (extract.js, measured on 20 real postings) and task 6 (reader.js)",prd:"F2, F3"},
+{id:"frame",x:45,y:200,w:250,h:70,t:"Hiring-site frame",s:"e.g. Greenhouse on airbnb.com",kind:"Runs inside a frame on the page",
+does:"Some company career sites show the Greenhouse form inside a frame. The same page script runs there, but only reports \"a form is here\" so the top page can show the card.",
+keeps:"Nothing.",perm:"Same all-sites access, with the script running in all frames.",task:"Task 6",prd:"F1, F3"},
+{id:"card",x:45,y:360,w:250,h:70,t:"Card",s:"card.html, top-right corner",kind:"Extension page shown in a frame",
+does:"Shows the job found, where it came from (\"From this page\" or \"From the job page you just left\"), and the sheet slice. Buttons: Log this job, Edit first, close, Don't show on this site. Turns green with Undo after a log.",
+keeps:"Nothing. It shows what the worker sends and sends back clicks.",
+perm:"<code>web_accessible_resources: card.html</code>, so pages are allowed to show it.",task:"Task 7",prd:"F1, F3, F4, F5"},
+{id:"popup",x:375,y:80,w:280,h:60,t:"Toolbar popup",s:"same card.html",kind:"Backup way in",
+does:"The same view as the card, opened from the extension button when the card was closed or didn't appear.",
+keeps:"Nothing.",perm:"<code>scripting</code>, to read a tab that was open before the extension loaded.",task:"Task 7",prd:"F1"},
+{id:"worker",x:375,y:180,w:280,h:110,t:"Background worker",s:"worker.js + sheet.js",kind:"The one owner of state",
+does:"Remembers the job per tab (a complete read beats an incomplete one; tabs opened from a posting inherit its job). On Log: checks for a missing field, reads the mapped columns, checks duplicates, finds the next row, reads the 5 target cells, writes them in one call. One write at a time. Undo writes back what was there.",
+keeps:"Everything, but saved to Chrome storage, never only in memory, because Chrome can stop the worker at any time.",
+perm:"<code>identity</code> for sign-in, <code>storage</code> for saving.",task:"Task 5 (sheet writer) and task 6 (memory)",prd:"F1, F4, F5, F6, F7"},
+{id:"storage",x:375,y:340,w:280,h:60,t:"Chrome storage",s:"session + local",kind:"Where state lives",
+does:"Session storage: per-tab jobs, the waiting job, the last write (for Undo). Local storage: setup, company memory for Workday sites, hidden sites, trial counts.",
+keeps:"Only on your laptop. Session storage clears when Chrome closes.",perm:"<code>storage</code>",task:"Tasks 4 to 6, counts in task 9",prd:"F3, F6"},
+{id:"setup",x:375,y:440,w:280,h:56,t:"Setup page",s:"options.html, used once",kind:"One-time setup",
+does:"Pick the sheet and tab, map the five columns (including the Link column you add), choose the status word from your dropdown, preview the next row, manage hidden sites.",
+keeps:"Writes the setup into local storage.",perm:"None beyond the others.",task:"Task 4",prd:"F6"},
+{id:"identity",x:735,y:80,w:220,h:60,t:"Chrome sign-in",s:"chrome.identity",kind:"Google token from Chrome",
+does:"Gives the worker a short-lived token for the Google account Chrome is signed in to (one that can edit the sheet). Chrome renews it by itself.",
+keeps:"Chrome keeps the token; the extension never stores a password.",perm:"<code>identity</code>, plus a \"Chrome Extension\" sign-in client in Google Cloud tied to a fixed extension ID.",task:"Task 3",prd:"F7"},
+{id:"api",x:735,y:220,w:220,h:70,t:"Sheets API",s:"Google's sheet service",kind:"The only network call",
+does:"Reads the Company, Role and Link columns for the duplicate check and next row, reads the 5 target cells, writes them. Permission: <code>spreadsheets</code>.",
+keeps:"Nothing on the extension's side.",perm:"Google permission <code>spreadsheets</code> (all your Sheets; the code writes only the one in setup). No email.",task:"Task 5",prd:"F5, F6, F7"},
+{id:"sheet",x:735,y:380,w:220,h:80,t:"Your sheet",s:"Applications tab",kind:"Where rows land",
+does:"Gets one new row: Company, Role, Status, Applied (MM/DD/YY, stored as a real date), Link. Other columns, rows and formatting are untouched.",
+keeps:"Your tracker, as before. The Emailed checkbox and later stages stay manual.",perm:"Your edit access (owner not needed).",task:"Task 5 proves it with a before/after diff, formulas included",prd:"F6"}
+];
+const E=[
+{id:"e1",d:"M295 115 C335 115 335 205 375 205",lx:337,ly:150,t:"job X"},
+{id:"e2",d:"M295 235 L375 240",lx:335,ly:228,t:"form here"},
+{id:"e3",d:"M375 270 C335 270 335 395 295 395",lx:337,ly:340,t:"job / Log",two:1},
+{id:"e5",d:"M515 140 L515 180",lx:560,ly:164,t:"same view",two:1},
+{id:"e6",d:"M515 290 L515 340",lx:550,ly:319,t:"saves"},
+{id:"e7",d:"M515 440 L515 400",lx:565,ly:424,t:"setup"},
+{id:"e8",d:"M655 205 C695 205 695 110 735 110",lx:697,ly:150,t:"token"},
+{id:"e9",d:"M655 255 L735 255",lx:695,ly:246,t:"read, write"},
+{id:"e10",d:"M845 290 L845 380",lx:885,ly:340,t:"5 cells"}
+];
+const S=[
+{n:["reader"],e:[],t:"You open a job posting. The page script builds a snapshot and finds company and title (structured data, or the tab title on Greenhouse)."},
+{n:["reader","worker"],e:["e1"],t:"It tells the worker \"this tab shows job X\". The worker remembers it for that tab and saves it in session storage."},
+{n:["worker","storage"],e:["e6"],t:"Saved, so a stopped worker loses nothing. A later form page with no data never replaces this complete job."},
+{n:["frame","reader","card"],e:["e2","e3"],t:"You click Apply. On the form (or a Greenhouse frame inside it) the card slides in: \"From the job page you just left\"."},
+{n:["card","worker"],e:["e3"],t:"You click Log this job. If anything is missing or unclear, the fill-in form opens instead and nothing is written yet."},
+{n:["worker","identity"],e:["e8"],t:"The worker asks Chrome for a Google token for your signed-in account."},
+{n:["worker","api"],e:["e9"],t:"It reads Company, Role and Link to check duplicates and find the next row (the checkbox column can't fool it), then reads the 5 target cells."},
+{n:["api","sheet"],e:["e9","e10"],t:"It writes the 5 cells in one call. Nothing else in the sheet changes."},
+{n:["card","sheet"],e:["e3"],t:"The card turns green: \"Logged in row N\", with Undo for a few seconds. Undo puts back exactly what the 5 cells held."}
+];
+const svg=document.getElementById("dia"),info=document.getElementById("info"),st=document.getElementById("steptext");
+const zones=[[20,20,300,500,"Job page in Chrome"],[350,20,330,500,"Extension (your laptop)"],[710,20,270,500,"Google"]];
+let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+h+=zones.map(z=>`<rect class="zone" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="18"/><text class="ztext" x="${z[0]+18}" y="${z[1]+30}">${z[4]}</text>`).join("");
+h+=E.map(e=>`<g class="edge" id="${e.id}" style="color:var(--soft)"><path d="${e.d}" marker-end="url(#ar)"${e.two?' marker-start="url(#ar)"':''}/><text x="${e.lx}" y="${e.ly}" text-anchor="middle">${e.t}</text></g>`).join("");
+h+=N.map(n=>`<g class="node" id="n-${n.id}" tabindex="0" role="button" aria-label="${n.t}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="14"/><text x="${n.x+16}" y="${n.y+n.h/2-3}">${n.t}</text><text class="sub" x="${n.x+16}" y="${n.y+n.h/2+15}">${n.s}</text></g>`).join("");
+svg.innerHTML=h;
+const show=id=>{const n=N.find(x=>x.id===id);
+document.querySelectorAll(".node").forEach(g=>g.classList.toggle("sel",g.id==="n-"+id));
+info.innerHTML=`<h2>${n.t}</h2><p class="kind">${n.kind}</p><dl><dt>What it does</dt><dd>${n.does}</dd><dt>What it keeps</dt><dd>${n.keeps}</dd><dt>Permission</dt><dd>${n.perm}</dd><dt>Built in</dt><dd>${n.task}</dd><dt>PRD features</dt><dd>${n.prd}</dd></dl>`;};
+N.forEach(n=>{const g=document.getElementById("n-"+n.id);g.addEventListener("click",()=>show(n.id));g.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();show(n.id)}})});
+let k=-1;
+const step=()=>{const s=S[k];
+document.querySelectorAll(".node").forEach(g=>g.classList.toggle("on",!!s&&s.n.includes(g.id.slice(2))));
+document.querySelectorAll(".edge").forEach(g=>{const on=!!s&&s.e.includes(g.id);g.classList.toggle("on",on);g.style.color=on?"var(--acc)":"var(--soft)"});
+st.innerHTML=s?`<b>Step ${k+1} of ${S.length}.</b> ${s.t}`:"Press <b>Next step</b> to walk through logging one job.";
+if(s)show(s.n[s.n.length-1]);
+document.getElementById("next").textContent=k>=S.length-1?"Start over":"Next step";};
+document.getElementById("next").addEventListener("click",()=>{k=k>=S.length-1?-1:k+1;step()});
+document.getElementById("prev").addEventListener("click",()=>{k=Math.max(-1,k-1);step()});
+show("worker");
+}
+</script>
+</body>
+</html>
