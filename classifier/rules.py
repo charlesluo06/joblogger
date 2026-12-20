@@ -1,8 +1,11 @@
-"""Rules classifier, version 2. FROZEN on 2026-12-18: do not edit before the held-out run (task 5).
+"""Rules classifier, version 3 (DRAFT, not frozen). Version 2 was frozen and scored once on held-out.
 
 v0 came from general knowledge; v1 and v2 were fixed after reading DEV errors only.
-The held-out set has never been read. The sha256 of this file is saved in
-~/.emailtracker/data/rules_frozen.sha256 so a later change is detectable.
+v3 (2026-12-19) makes the rules stricter after the held-out run showed they are wrong-but-sure
+on new wording: they now say "unsure" (send to the LLM) instead of guessing in three places:
+any interview call, a received-confirmation backed only by a weak phrase, and job words with
+no rule. v3 has no clean test: held-out is used up, so it is checked on dev and in the trial.
+The held-out email text has never been read. rules_frozen.sha256 holds the v2 hash.
 
 classify(subject, body, sender) -> (label, rule_name)
 Labels: interview, oa, rejected, applied, not_job, and "unsure" (two actionable rules
@@ -22,6 +25,12 @@ NOT_JOB_SENDER = ("leetcode.com", "fastprep.io", "beehiiv.com")
 ACTIONABLE = {"interview", "oa", "rejected"}
 # Job words with no matching rule. Not proof of a job email, only a reason to ask the LLM.
 WEAK_SIGNAL = re.compile(r"\byour application\b|\byou applied\b|\byour (interview|assessment)\b")
+# v3: broader job words. With no rule matching, these send the email to the LLM instead of
+# defaulting to not_job (a held-out OA email was lost that way).
+JOB_WORDS = re.compile(r"\b(assessment|application|applied|interview|candidate|candidacy|position)\b")
+# v3: phrases that also open OA invites and rejections. Alone, they are not proof of "applied".
+WEAK_RECEIVED = re.compile(
+    r"thank you for your interest in|reviewing all applications|thank you for taking the time to apply")
 
 # "If the team is interested, a recruiter will contact you to schedule..." is not an invite.
 CONDITIONAL_INTERVIEW = re.compile(
@@ -55,8 +64,8 @@ RULES = [
     ("applied", "received_phrase", re.compile(
         r"thank you for applying|thanks for applying|received your (recent )?application"
         r"|application (has been|was) received|confirm receipt of your application"
-        r"|application (has been )?submitted|thank you for submitting your application"
-        r"|thank you for taking the time to apply|reviewing all applications|thank you for your interest in")),
+        r"|application (has been )?submitted|thank you for submitting your application")),
+    ("applied", "weak_received", WEAK_RECEIVED),  # v3: matched alone, it becomes "unsure" (see classify)
 ]
 
 
@@ -76,7 +85,15 @@ def classify(subject: str, body: str, sender: str = "") -> tuple[str, str]:
         # actionable labels count as a real conflict.
         if len({l for l, _ in matches if l in ACTIONABLE}) > 1:
             return "unsure", "conflicting_signals"
-        return matches[0]
+        label, name = matches[0]
+        # v3: an interview call changes a status cell and has no real examples yet: always ask the LLM.
+        if label == "interview":
+            return "unsure", "interview_check"
+        if name == "weak_received":
+            return "unsure", "weak_received_only"
+        return label, name
     if WEAK_SIGNAL.search(text):
         return "unsure", "weak_signal_only"  # job words but no rule: let the LLM decide
+    if JOB_WORDS.search(text):
+        return "unsure", "job_words_no_rule"
     return "not_job", "default_not_job"
