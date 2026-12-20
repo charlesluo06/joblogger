@@ -2,27 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Job Logger setup</title>
-  <style>
-    body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 20px; color: #222; }
-    h1 { font-size: 22px; }
-    label { display: block; font-weight: 600; margin-top: 16px; }
-    input { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
-    button { margin-top: 12px; padding: 8px 16px; font: inherit; cursor: pointer; }
-    #result { margin-top: 20px; white-space: pre-wrap; }
-    .bad { color: #a40000; }
-    ol { padding-left: 20px; }
-  </style>
+  <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <h1>Job Logger setup</h1>
-  <p>Task 3 skeleton: sign in and read your sheet's header row. Full setup comes in task 4.</p>
-  <label for="link">Google Sheet link</label>
-  <input id="link" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
-  <label for="tab">Tab (optional, first tab if empty)</label>
-  <input id="tab" placeholder="Applications">
-  <button id="read">Sign in and read the header row</button>
-  <div id="result"></div>
+  <main>
+    <header>
+      <h1>Job Logger setup</h1>
+      <p class="lede">Tell Job Logger which sheet to write to and which columns hold what. You do this once.</p>
+    </header>
+
+    <section class="card">
+      <h2>Google account</h2>
+      <p>Job Logger uses the Google account Chrome is signed in to. It can see and edit your Google Sheets, and writes only to the sheet below. It has no access to your email.</p>
+    </section>
+
+    <section class="card">
+      <h2>Sheet</h2>
+      <label for="link">Google Sheet link</label>
+      <div class="row">
+        <input id="link" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit" autocomplete="off">
+        <button id="load" class="press">Load sheet</button>
+      </div>
+      <p id="sheetName" class="muted" hidden></p>
+      <div id="tabBox" hidden>
+        <label for="tab">Tab</label>
+        <select id="tab"></select>
+      </div>
+      <p id="loadError" class="problem" role="alert" hidden></p>
+    </section>
+
+    <section class="card" id="colsCard" hidden>
+      <h2>Columns</h2>
+      <p class="muted">Guessed from your header row. Change any that are wrong.</p>
+      <div class="grid" id="cols"></div>
+      <label for="statusWord">Status to write</label>
+      <select id="statusWord"></select>
+      <input id="statusWordText" type="text" hidden>
+      <p id="statusNote" class="muted"></p>
+      <ul id="warnings" class="problems"></ul>
+    </section>
+
+    <section class="card" id="previewCard" hidden>
+      <h2>Next row</h2>
+      <p id="previewLine" class="muted"></p>
+      <div class="slice"><table id="preview"></table></div>
+      <ul id="notes" class="notes"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Hidden sites</h2>
+      <p class="muted">Sites where you chose “Don't show on this site” on the card.</p>
+      <ul id="hidden" class="hidden-list"></ul>
+    </section>
+
+    <footer>
+      <button id="save" class="press big" disabled>Save setup</button>
+      <span id="saved" class="muted" aria-live="polite"></span>
+    </footer>
+  </main>
   <script src="options.js"></script>
 </body>
 </html>

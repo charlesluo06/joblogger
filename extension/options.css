@@ -1,0 +1,63 @@
+/* Approved Stage 2 look ("Card holds the row"): warm tinted background, white rounded cards, rounded sans,
+   one orange (#C2410C) only for things you can press, dashed outline = not saved yet. */
+:root {
+  --bg: #f7f1ea;
+  --card: #ffffff;
+  --ink: #2b2420;
+  --muted: #6f655d;
+  --line: #e6dcd2;
+  --press: #c2410c;
+  --press-dark: #9a3412;
+  --problem: #a1281a;
+  --problem-bg: #fdf0ec;
+  --radius: 14px;
+  font-family: "Nunito", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+.lede { margin: 0 0 24px; color: var(--muted); font-size: 16px; }
+p { line-height: 1.5; margin: 0 0 10px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; box-shadow: 0 1px 2px rgb(60 40 20 / 6%); }
+
+label { display: block; font-weight: 700; font-size: 14px; margin: 12px 0 6px; }
+input, select { font: inherit; font-size: 15px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); box-sizing: border-box; }
+input[type="url"], input[type="text"] { width: 100%; }
+select { min-width: 220px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--press); outline-offset: 2px; }
+.row { display: flex; gap: 10px; }
+.row input { flex: 1; }
+
+button { font: inherit; cursor: pointer; border-radius: 999px; }
+.press { background: var(--press); color: #fff; border: 0; padding: 9px 18px; font-weight: 700; }
+.press:hover { background: var(--press-dark); }
+.press:disabled { background: #d8cfc7; color: #fff; cursor: not-allowed; }
+.press.big { padding: 12px 26px; font-size: 16px; }
+.link { background: none; border: 0; color: var(--press); padding: 0 4px; font-weight: 700; }
+
+.grid { display: grid; grid-template-columns: 140px 1fr; gap: 8px 14px; align-items: center; }
+.grid label { margin: 0; }
+
+.problem { color: var(--problem); background: var(--problem-bg); padding: 10px 12px; border-radius: 10px; }
+.problems, .notes, .hidden-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.problems li { color: var(--problem); background: var(--problem-bg); padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; line-height: 1.45; }
+.notes li { padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.45; }
+.hidden-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: #f4ede6; padding: 1px 5px; border-radius: 5px; }
+
+/* The sheet slice: column letters, header names, and the new row outlined dashed (not saved yet). */
+.slice { overflow-x: auto; }
+#preview { border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 100%; }
+#preview th, #preview td { padding: 6px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+#preview .letters th { color: var(--muted); font-weight: 600; font-size: 12px; }
+#preview .rownum { color: var(--muted); text-align: right; width: 1%; }
+#preview tr.new td { border-top: 2px dashed var(--press); border-bottom: 2px dashed var(--press); }
+#preview tr.new td:first-child { border-left: 2px dashed var(--press); }
+#preview tr.new td:last-child { border-right: 2px dashed var(--press); }
+#preview td.unused { color: #b9aea5; }
+
+footer { display: flex; align-items: center; gap: 16px; margin-top: 8px; }

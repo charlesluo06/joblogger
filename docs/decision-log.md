@@ -50,6 +50,8 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B17 | Card on forms only, or postings too | Both |
 | **Task 3: skeleton and sign-in** | | |
 | B18 | Keeping the extension's ID fixed | Our own key pair, public half in the manifest |
+| **Task 4: setup page** | | |
+| B19 | Making the setup preview trustworthy | Same next-row code as the writer; checked against an independent read |
 
 ---
 
@@ -592,6 +594,27 @@ Each model gave one invalid answer. Charles predicted the 8B would be slower, an
 - The Details page shows one line: "Allow this extension to read and change all your data on websites you visit: On all sites".
 - `identity`, `storage` and `scripting` add no lines of their own.
 - That dropdown is Charles's to change. If he sets it to "On click" or "On specific sites", the card can't appear by itself. Task 7 has to detect that and say so, instead of failing silently.
+
+---
+
+## Task 4: setup page (2026-12-19)
+
+### B19. Making the setup preview trustworthy
+
+**Question.** The setup page previews the next row. How do we know the real write in task 5 will land in the same place?
+
+**Choice.**
+- **One next-row function.** `nextRowFrom` in `sheet.js` (the first row after the last filled Company, Role or Link cell) feeds the preview now and the writer in task 5. Two copies of the rule could drift apart.
+- **Columns guessed from the header,** exact names before loose words, each column used once. Charles can change any pick, and the next row is re-read on every change.
+- **The status word comes from the sheet's own Status dropdown** when there is one, so the tool can't write a word the dropdown rejects.
+- **The page reads the five target cells first.** It says what sits there now, for example the Status formula in C26 that logging will replace.
+- **A rule on the Link column blocks Save,** with steps to remove it.
+
+**Evidence (measured).**
+- **The checkbox risk is real.** Adding column I to tracker-copy copied H's checkbox rule and a FALSE value into all 998 data rows. Claude cleared them (`I2:I999`). The same can happen on the real sheet in task 8, so the warning blocks Save.
+- **An independent read agreed with the page.** A separate Python read, using none of the extension's code, gave next row 26, the six dropdown words and the C26 formula. The page showed the same.
+- **The guesses were right on the first try:** all five columns, as Charles predicted.
+- **The warning and the save both work.** Pointing Link at the Emailed column showed the warning and disabled Save, and the saved setup survived a Chrome restart.
 
 ---
 

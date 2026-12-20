@@ -33,3 +33,4 @@ Look: warm tinted popup background, white rounded cards, Nunito (rounded sans), 
 ## Open for later
 
 - Trim filler text in the popup copy (Charles).
+- Card and popup sheet slice show only the columns the tool writes (row number, Company, Role, Applied, and Status/Link if room); never Online Assessment, Interview, Offer or other columns left as is. The full-width row with "left as is" cells belongs on the setup page only (Charles, 2026-12-19, task 4).
