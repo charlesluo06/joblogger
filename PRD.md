@@ -1,6 +1,6 @@
 # PRD: One-Click Job Tracker
 
-Status: DRAFT, waiting for Charles's approval (Stage 1 gate). Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
+Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
 
 ## 1. Problem
 
