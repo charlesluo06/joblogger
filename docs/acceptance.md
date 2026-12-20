@@ -25,23 +25,23 @@ These run the extension's own `sheet.js` against the copy. The rows Charles had 
 | F1 | Card appears on an application form, top-left (moved from top-right, see B24), company + title + "not saved yet" + Log this job | Real page | ✅ task 7 (Pivotal, NVIDIA) |
 | F1 | Card also appears on job postings, same look | Real page | ✅ task 7 |
 | F1 | One click writes company, title, today's date (MM/DD/YY), "Applied", link; nothing before the click | Real page + diff | ✅ task 7: rows 26–28 exactly; pages read and cards shown wrote nothing |
-| F1 | Card stays while scrolling and filling the form | Real page | ⏳ Charles step 1 |
+| F1 | Card stays while scrolling and filling the form | Real page | ✅ Charles step 1 |
 | F1 | × closes it and logs nothing | Real page + diff | ✅ task 7 |
-| F1 | Toolbar button opens the same Log view when the card is closed | Real page | ⏳ Charles step 2 |
+| F1 | Toolbar button opens the same Log view when the card is closed | Real page | ✅ Charles step 2 |
 | F1 | "Don't show on this site", undone in setup | Real page | ✅ task 7 |
 | F1 | Logged company and title shown, Undo for a few seconds (7 s), puts the row back exactly, formula included | Real page + diff | ✅ task 7 (diff 0) |
 | F2 | Company and title are the ones on the posting; only job-ID numbers trimmed | Real pages | ✅ task 2 (0 wrong of 20, plus 8 extras); task 6 replay (0 wrong of 22) |
-| F3 | Posting then form in the same tab: the form's card shows and logs the posting's job | Real page | ✅ task 6 (Pivotal, Workday) · ⏳ log it from the form, Charles step 1 |
+| F3 | Posting then form in the same tab: the form's card shows and logs the posting's job | Real page | ✅ task 6 (Pivotal, Workday) · ✅ logged from the form, Charles step 1 |
 | F3 | Source line "From this page" / "From the job page you just left" | Real page | ✅ task 6 |
-| F4 | Company or title missing: form opens with what was found; nothing written until saved | Real page + diff | ⏳ Charles step 3 (Tesla: no company on the page) |
+| F4 | Company or title missing: form opens with what was found; nothing written until saved | Real page + diff | ✅ Charles step 3 (Tesla: no company on the page) |
 | F4 | Legal entity name: suggestion to confirm ("NVIDIA" from "2100 NVIDIA USA") | Real page | ✅ task 7 |
-| F4 | Confirmed once on a site: later jobs there log in one click | Real page | ✅ task 7 (NVIDIA, rows 27–28) · ⏳ Tesla, Charles step 3 |
-| F4 | A different company name in the data on the same site is asked again (Twitch on amazon.jobs) | Real page | ⏳ Charles step 4 |
-| F5 | Same link, or same company and title: no row, "Already logged on MM/DD/YY" | Real page + diff | ✅ writer checks above; card text now says "Already logged on …" · ⏳ see it on the card, Charles step 2 |
+| F4 | Confirmed once on a site: later jobs there log in one click | Real page | ✅ task 7 (NVIDIA, rows 27–28) · ✅ Tesla, Charles step 3 |
+| F4 | A different company name in the data on the same site is asked again (Twitch on amazon.jobs) | Real page | ✅ Charles step 4 |
+| F5 | Same link, or same company and title: no row, "Already logged on MM/DD/YY" | Real page + diff | ✅ writer checks above; card text now says "Already logged on …" · ✅ seen on the card, Charles step 2 |
 | F6 | Setup: sheet, five columns, status wording | Real page | ✅ task 4 |
 | F6 | Writes only those columns in a new row; never other columns, rows or formatting | Diff | ⚠️ Only the 5 cells change. Google Sheets itself turns the written web address into a clickable link, which is a format change in the Link cell (a column Job Logger writes). Undo removes it too. Noted for Charles to accept |
 | F7 | Reaches only his sheets, no email | Manifest | ✅ task 3: one Google scope (spreadsheets), Chrome shows no other permission |
-| F7 | Sheet unreachable or signed out: plain words, the job kept to retry | Real page | ✅ writer checks above; card state on the test page · ⏳ real card while offline, Charles step 5 |
+| F7 | Sheet unreachable or signed out: plain words, the job kept to retry | Real page | ✅ writer checks above; card state on the test page · ✅ real card while offline, Charles step 5 |
 
 ## Charles's steps (on tracker-copy)
 
@@ -55,4 +55,13 @@ Claude can't drive pages that show the card (its browser tool refuses pages with
 
 ## Results
 
-To be filled in after Charles's run.
+**2026-12-20: all criteria pass.**
+- **Writer checks:** run by Claude, each with a whole-sheet diff.
+- **Card steps 1–5:** run by Charles on real pages, who reported that all five worked.
+- **Sheet after his run:** compared with before, one net new row: Tesla, "Internship, Software Engineer, Robotaxi Experience (Summer 2027)", row 29. Only its 5 cells changed, plus the link format. That fits his steps, since the other logs were undone. No other cell changed.
+
+**One noted difference (F6):** Sheets' own clickable-link format in the Link cell. Charles to accept or reject.
+
+**Also seen during the check:**
+- **Charles had already used the card for real applications on the copy** (rows 26–28; he logged them in his real sheet too).
+- **Simplify listing links.** One of those rows was logged from Simplify's listing page, so its link is a simplify.jobs address, not the company's posting. Open question: treat simplify.jobs as a job site, or point to the real posting.
