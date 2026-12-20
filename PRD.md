@@ -1,162 +1,105 @@
-# PRD: Job Application Tracker
+# PRD: One-Click Job Tracker (v2 scope)
 
-Status: approved by Charles on 2026-12-17 (Stage 1 done). Revised version (Sheets plug-in, HUD F9) re-approved by Charles on 2026-12-17; Stage 2 (HUD mockups) approved the same day. Revised 2026-12-17 after approval: the tracker plugs into the user's own Google Sheet instead of providing its own table view (F3-F6, F8 changed; Stage 2 table design dropped). No hard deadline. A checkpoint review is set two weeks after building starts; nothing is cut automatically.
+Status: DRAFT, waiting for Charles's approval (Stage 1). Written 2026-12-19 from the pivot grill (docs/paste-link-tracker-design.md). Replaces the email-tracker PRD, now in docs/archive/PRD.md. No hard deadline.
 
 ## 1. Problem
 
-**Who:** Charles, CS student at UC Riverside (graduating June 2028), applying for Summer 2027 software engineering internships and a second bucket of AI-engineer internships.
+**Who:** Charles, CS student at UC Riverside (graduating June 2028), applying for Summer 2027 software engineering and AI-engineer internships.
 
-**What hurts:** He applies to many roles with no record of what he applied to, when, or what happened next. Logging by hand is annoying enough that he doesn't do it, so applications, deadlines (online assessments) and replies get lost.
+**What hurts:** Logging that he applied is annoying enough that he skips it, so he loses track of what he applied to and when. Changing a status later (OA, interview, offer) is not the problem: it is a quick edit he is happy to do by hand.
 
-**How it is handled today:** a Google Sheets tracker kept by hand. The sheet stays; this project fills it in. Other users are expected to have their own trackers too, but v1 supports Google Sheets only.
+**How it is handled today:** a Google Sheets tracker kept by hand. The sheet stays; this tool adds the row.
 
-**Existing tools:** Simplify (auto-tracking with Gmail matching), Huntr (browser extension, ~90k users) and several open-source Gmail-to-Sheets trackers already do this. This project does not claim to be a new category. It is worth building because (a) Charles will use it, and (b) it measures a rules-based email classifier against an LLM one, and against a hybrid of the two, on accuracy, cost and speed. That produces concrete resume numbers and fills a gap in LLM-API and evaluation experience.
+**Why not email (the first design):** the email tracker built in Stage 4 could not log accurately. In real mail, 18 of 86 job emails named no job title, and some companies (Amazon) had several open applications whose emails named none of them. A wrong or missing log is worse than no tool. Logging from the job page, where the title is always shown, fixes this at the source.
+
+**Existing tools:** Simplify and Huntr already offer browser-based job saving. This project is worth building because Charles will use it with his own sheet, and because together with the finished classifier study it gives an honest engineering story: measure, find the limit, simplify.
 
 ## 2. Success measures
 
-**Good-enough bar (when to stop building):** Charles uses the tracker for 7 days and does not create any application or status by hand. Editing a wrong or missing field and reviewing emails the tracker could not match are allowed; they are counted, not forbidden.
+**Good-enough bar (when v1 is done):** for 7 days, every application Charles submits is logged through the extension, and no row is written with a wrong company or title that he did not edit.
 
 **Numbers to record:**
-- Accuracy per email category (application received, rejection, OA invite, interview invite, not job-related) on the held-out test set, for three approaches: rules only, local LLM only, and hybrid. Target: 90% or better per category, with the example count shown next to each number.
-- Cost per 100 emails and time per email for each approach.
-- Share of real applications in the 7-day trial captured with correct company, role and date. Target: 90% or better.
-- Number of emails Charles had to correct by hand during the trial.
-- Share of emails marked "ambiguous" during labeling (flag if above 10%).
+- Before building: out of about 20 recent job links, how many give company and title from structured job data or the page title. Decides whether any LLM is needed.
+- During the trial: applications logged, how often the fill-in form opened, how often a row was edited afterwards, wrong rows written (target: 0), duplicates skipped.
 
 ## 3. Key features and acceptance criteria
 
-**F1. Find job emails.** The tracker reads Charles's Gmail inbox. An email is job-related only if it is about a specific application Charles submitted.
-- Given an inbox with job and non-job emails, when the tracker runs, then non-job emails are labeled "not job-related" and create no records.
-- Recruiter cold emails and job-board newsletters or digests are "not job-related".
+**F1. One-click log.**
+- Given Charles is on a job page or its application form, when he clicks the extension button once, then a row is added to his sheet with company, job title, date applied (MM/DD/YY, today), status "Applied" (or his chosen wording) and the page link.
+- Given the row was written, then the popup shows the logged company and title with an Undo button for a few seconds; Undo removes that row.
 
-**F2. Classify each job email** into: application received, rejection, OA invite, interview invite, not job-related. See "Labeling rules" below.
-- Given the held-out test set, when each approach runs, then per-category accuracy is recorded and each category with at least 10 examples meets 90% or is reported as a miss.
-- A category with fewer than 10 examples in the held-out set is reported as "not enough data", not as pass or fail.
+**F2. Read company and title from the page.**
+- Given a page with structured job data, then company and title come from it.
+- Given a page without it, then the page's title and main heading are tried next.
+- Every value written appears on the page or in its structured data; nothing is invented.
+- Job-ID numbers glued to the start or end of a title (for example "R67740") are trimmed.
 
-**F3. Add an application row from a confirmation email.** The record is a row in the user's Google Sheet.
-- Given a confirmation email for a role with no row yet, when it is processed, then a row exists in the sheet with company, role, date applied and a link if the email contains one, written into the columns the user mapped (F5).
-- Given the same email processed twice, then only one row exists.
-- Given two different confirmation emails for the same company and role, then they attach to one row, not two. Given two different roles at the same company, then they are two records. Two emails are the same application only if the company text and the role text match exactly the earlier email's text; anything else is a separate record or shown as unmatched.
+**F3. Remember the job page.**
+- Given a job page loads on a known hiring site (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, iCIMS, or a site Charles added), then the extension notes its company, title and link for that tab, in the browser only.
+- Given Charles clicks on a later page in the same tab (for example Workday's "My Information" form) that has no title, then the remembered job page is used.
+- Only the latest job page per tab is kept; the popup always shows which job is being logged.
+- Given Charles clicks on a site not on the list, then the popup asks "Is this a job posting site?" with Add site and Not now. Add site shows Chrome's permission prompt for that site only. The click still logs from what is on the page.
 
-**F4. Update status from later emails.**
-- Given an existing row, when a rejection, OA or interview email for it arrives, then that row's status cell changes (subject to F6) and the email is kept in the tool's own history for that row.
-- Given an email that cannot be matched to any row, then it is listed on an "Unmatched" tab in the sheet for review, not silently dropped or attached to the wrong row. Unmatched emails should be rare because every application is expected to be tracked.
+**F4. Never write a half-empty row.**
+- Given company or title is still missing after F2 and F3, then a small fill-in form opens with what was found already filled in; nothing is written until Charles saves it.
 
-**F5. Plug into the user's own sheet.** The tool has no table view of its own.
-- Given a Google Sheet, when the user first connects it, then the user maps once which of their columns is company, role, date, status and link; after that the tool reads and writes only those columns (plus the tag column and the Unmatched tab, see F8 and F4).
-- Given a mapped sheet, when the tool writes, then it never touches other columns, rows it did not match, or the user's formatting.
-- Given the user's own status wording (for example "Applied" versus "Submitted"), then the user maps each of the four statuses to their wording once.
+**F5. Skip duplicates.**
+- Given the sheet already has a row with the same link, or the same company and title (ignoring letter case, dash style, extra spaces and end punctuation), then no row is added and the popup says "Already logged on MM/DD/YY".
 
-**F6. Correct mistakes: your sheet edit wins.**
-- Given a row whose status the user edited by hand, when a later email arrives, then the tool leaves the status cell alone and records the email as skipped. A status counts as hand-edited when the cell no longer holds what the tool last wrote.
-- Given that skipped email, then it stays in the tool's history for that row, and the user can reset the row to automatic updates by restoring the tool's last value or clearing the cell.
-- Corrections are kept so they can be used as labeled data.
+**F6. Plug into Charles's own sheet.**
+- Given first use, when Charles opens the extension's options, then he pastes his sheet's link and picks which column is company, role, date applied, status and link, and the status wording to write.
+- Given a mapped sheet, then the extension writes only those columns in a new row and never changes other columns, other rows or formatting.
 
-**F7. Rules vs local LLM vs hybrid comparison.**
-- Given the held-out test set, when all three approaches run, then a report shows accuracy per category with counts, cost per 100 emails, time per email, and the emails each approach got wrong.
-- The hybrid runs rules first and uses the local LLM only on emails the rules are unsure about. It may not beat both single approaches; the report says so honestly if it doesn't.
-- A short written error analysis groups each approach's mistakes by cause.
-
-**F8. Tag each application SWE or AI-engineer.**
-- Given a new row, when it is created, then a simple keyword rule on the role title writes a suggested tag into the tag column as "suggested: SWE" or "suggested: AI", and the user confirms by overwriting it. A suggestion is never written without the prefix.
-- Filtering by tag is done with the user's own sheet filters; the tool provides no filter.
-- The tag suggestion has no accuracy target and is not part of the classifier comparison.
-
-**F9. HUD: show whether the tool is on.** The HUD is the tool's only screen of its own. It reports health and counts and cannot edit applications.
-- Given the tool is running normally, when the user looks at the HUD, then it shows "on", the time of the last Gmail check and how many emails that run processed.
-- Given something only the user can resolve (unmatched emails, emails skipped because of a hand-edited status, suggested tags not yet confirmed), then the HUD shows how many there are of each.
-- Given Gmail, the user's Sheet or the local model is unreachable or its sign-in has expired, then the HUD shows which one failed and turns red, and the Status tab shows a plain-language line saying what to do (for example "Gmail sign-in expired. Reconnect.").
-- The HUD lives in two places: a Status tab in the user's sheet (the source of truth, which also opens on a phone) and a small browser badge or popup that shows the same information (laptop only).
-- Given the tool has stopped running, then the "last run" time on the Status tab stops updating, so a quiet failure is visible as a stale time. No emails or push notifications are sent in v1.
-- The HUD never shows email text; counts and company and role names only.
-
-### Labeling rules (decided)
-
-For each email, ask what it changes or asks of Charles for that application:
-- **Application received:** it only says the application was received; nothing for Charles to do.
-- **Rejection:** the application is over.
-- **OA invite:** Charles must complete a test, usually by a deadline.
-- **Interview invite:** Charles must schedule or attend a conversation with the company.
-- **Not job-related:** none of the above, or not about a specific submitted application.
-
-If an email fits more than one, take the most actionable in this order: interview invite, OA invite, rejection, application received. If no label is clear in about 30 seconds, mark it "ambiguous": it is left out of the accuracy score and counted separately.
-
-### Evaluation data (decided)
-
-- Source: Charles's own Gmail, first about 2 months back, further back if a category has too few examples.
-- A held-out test set of about 50 emails is labeled and never looked at while writing or tuning any classifier. Accuracy is reported on that set only.
-- At least 10 examples per category in the held-out set (see F2).
-- Real email text never goes into the repo.
+**F7. Google sign-in from the extension.**
+- The extension signs in with Charles's Google account and asks only for Sheets access. It has no access to Gmail.
+- Given the sign-in expired or the sheet can't be reached, then the popup says so in plain words ("Sheet not reachable. Sign in again.") and nothing is lost silently: the job stays in the popup to retry.
 
 ## 4. What I want to learn
 
-Charles chose:
-1. LLM APIs and prompting for structured output.
-2. Evaluating a classifier: labeled data, accuracy, comparing approaches.
+The original two goals, LLM structured output and evaluating a classifier, were met by the classifier study (Stage 4, tasks 2-6), which stays in the repo with its results. For this scope, proposed (Charles to confirm):
+1. How a browser extension is built: content scripts, popup, permissions, and why each permission is needed.
+2. Signing in to a Google API from an extension and writing safely to someone's sheet.
+3. Making and recording technical decisions: a decision log covering both designs, for interviews.
 
-Per the workflow, the classifiers, the labeled set and the comparison are the parts Charles builds himself and can explain.
+Learning method stays the same: Claude writes the code; Charles predicts, reads key snippets, and answers quizzes.
 
 ## 5. Constraints and out of scope
 
 **Constraints**
-- Time: no hard deadline and no automatic cutting. A checkpoint review happens two weeks after building starts, where we decide whether to continue as planned or change the plan. v1 is done when the good-enough bar and every acceptance criterion pass.
-- Budget: strictly $0 (free tiers and local models only).
-- Users: Charles only for v1.
-- Privacy: real emails never enter the repo. Labeled copies stay on Charles's machine. Real email text is never sent to a hosted LLM service; the LLM approach uses a local model only. The repo shows only results. No secrets or tokens in the repo.
+- Budget: $0.
+- Users: Charles only; the extension is loaded unpacked, not published.
+- Privacy: page content stays in the browser. Only the five logged fields go to Charles's own sheet. No email access. No secrets or tokens in the repo.
+- Chrome on Charles's laptop.
 
-**Out of scope for v1** (all confirmed by Charles)
-- Capturing applications when submitted on a job site (browser-side capture). Email-driven only.
-- Per-site integrations: Workday, Greenhouse, Lever, Ashby.
-- Offer detection (too few examples to measure).
-- Other users, accounts, sign-up, onboarding, the 20-30 user goal.
-- Reminders and notifications (for example OA deadline alerts).
-- Sending emails or auto-replies.
-- Mobile app and any screen or table view of the tool's own (the user's sheet is the view).
-- Emailing or notifying the user when the tool breaks (the HUD and Status tab are the only signal in v1). Showing last-change text or trial counters (hand corrections, ambiguous share) on the HUD; those go in the evaluation report.
-- Trackers other than Google Sheets (Notion, Airtable, CSV export). The email engine is kept separate from the sheet connector so they can be added later.
-- Scoring company and role extraction as a separate measure (the 90% capture target in the 7-day trial covers it in practice).
-- A recruiter-outreach category.
-- A conflict-resolution screen for hand edits.
-- Any measurement of the tag suggestion.
+**Out of scope for v1**
+- Reading email and updating statuses (deferred to v2 if manual status changes become real friction).
+- An LLM for reading pages (added only if the 20-link test or the trial shows frequent misses).
+- Pasting a link for a job you are not viewing.
+- A status tab, badge or HUD beyond the popup's own messages.
+- Trackers other than Google Sheets; other users; publishing to the Chrome Web Store.
+- Reminders, notifications, mobile.
 
-## 6. Facts to carry into Stage 3 (not decisions)
+## 6. The classifier study (kept from the first design)
 
-- Writing to the user's sheet needs a Google Sheets permission in addition to Gmail read access; check the narrowest option (for example one spreadsheet only) in Stage 3.
-- The tool must remember what it last wrote in each row to apply the F6 rule; where that record lives is a Stage 3 decision.
-- Reading Gmail needs a restricted scope. An unverified app is capped at 100 users and verification takes weeks; fine for one user.
-- I believe refresh tokens for apps in testing mode expire after about 7 days, which could break the 7-day trial. Unverified; check in Stage 3.
-- The local-model requirement depends on Charles's hardware (see open questions).
+The email work stays as a finished experiment: labeled emails (local only), the rules, LLM and hybrid classifiers, and the held-out comparison (rules 92%, LLM only 100%, hybrid 94% on 50 held-out emails; dev 98 / 96 / 98). A decision log (docs/decision-log.md) records each technical call in both designs: the question, the options, the evidence and the choice.
 
 ## 7. Open questions
 
-Answered during this stage: Gmail inbox; first run reads about 2 months of past mail; all applications expected to be tracked; 90% accuracy per category and 90% capture in the trial; no deadline with a two-week checkpoint; tag in v1 with keyword suggestion; labeling rules; out-of-scope list; held-out set, hybrid arm and error analysis; local model only; recruiter and newsletter emails are not job-related; at least 10 examples per category; hand edits are locked.
-
-Also answered:
-- Charles has run a local LLM before, so the local-model-only rule stands. Exact model choice and hardware limits are a Stage 3 check.
-- The checkpoint is two weeks after building starts, at Claude's discretion; no calendar date needed.
-- "Same application" means the company and role text match exactly with the text of the earlier email. Consequence: "Software Engineer Intern" and "Software Engineer Intern, Summer 2027" would not match and would appear as unmatched for review. Revisit only if that happens often in the trial.
-
-Added in the 2026-12-17 revision: v1 supports Google Sheets only; the tool adds rows and updates status cells; the user maps their columns once; a hand-edited status wins over later emails; tags and unmatched emails live in the sheet.
-
-Still open: Charles's actual sheet layout (columns, status wording, one row per application?) is not recorded yet; the mapping in F5 depends on it. Check in Stage 3 with a copy of the header row only, no real data.
+- The suggested SWE / AI tag from the first PRD: keep it (a keyword rule on the title writes "suggested: SWE" or "suggested: AI" into a tag column) or drop it from v1?
+- Confirm the learning goals in section 4.
+- Repo name: keep "email-tracker" or rename?
+- To verify in the plan (from memory, not checked): Chrome's sign-in feature for extensions and the Google Cloud client it needs; which Sheets permission to ask for; click-time access to the current tab ("activeTab"); per-site permission prompts.
 
 ## 8. Plain-language glossary
 
-Short explanations of the ideas in this PRD. Added so each new concept is understood before it is built.
-
-- **Classifier:** a program that reads an email and picks a label for it, such as "rejection".
-- **Rules-based classifier:** it labels by fixed checks you write, like "the subject contains 'unfortunately' means rejection". Fast and free, but misses unusual wording.
-- **LLM (large language model):** an AI that reads text and answers questions about it. Here it is asked "which label fits this email?". Handles odd wording better but is slower and costs compute.
-- **Local model:** an LLM that runs on your own computer, so your emails never go to another company.
-- **Hybrid:** rules first, and the LLM only for emails the rules are unsure about. The idea is to keep the speed of rules and the understanding of an LLM.
-- **Accuracy:** the share of emails labeled correctly. 90% means 9 right out of 10.
-- **Labeled set:** emails where you wrote down the right answer yourself. It is the answer key the classifiers are graded against.
-- **Held-out test set:** a part of the labeled set you never look at while building. Grading on emails you tuned against would be like studying the exam, so the score would look better than it really is.
-- **Backfill:** the first run reading old mail (about 2 months), not only new mail.
-- **OA (online assessment):** a coding test a company sends after you apply.
-- **Ambiguous:** an email you cannot label in about 30 seconds. It is counted separately and left out of the score.
-- **Unmatched:** an email about an application the tracker has no row for. It is listed on an Unmatched tab in your sheet for you to review.
-- **HUD:** the small status indicator for the tool: on or off, last run, what needs your attention, and which connection failed. You never edit applications in it.
-- **Column mapping:** the one-time step where you tell the tool which of your sheet's columns holds company, role, date, status and link.
-- **Hand-edited status:** a status cell whose value is no longer the one the tool last wrote. The tool leaves it alone.
-- **Gmail scope:** the permission level an app asks Google for. Reading mail is a "restricted" scope, which is why wide public use needs a long Google review.
+- **Browser extension:** a small add-on to Chrome with a button in the toolbar. Clicking it opens a little window called the popup.
+- **Content script:** the part of an extension that can look at a web page you have open. Here it only reads the job's company and title.
+- **Permission:** what Chrome lets an extension do, shown to you when you install it or when it asks later. Fewer permissions means less the extension could ever see.
+- **activeTab:** a permission that lets the extension read the tab you are on only at the moment you click its button.
+- **Structured job data:** a hidden, machine-readable block many job pages include so Google can list the job. It names the title and company exactly.
+- **Remembered job page:** the company and title the extension noted when a job page loaded, used if you click later from the application form.
+- **Fill-in form:** the small form the popup shows when it couldn't find the company or title, so you type the missing part instead of getting a wrong row.
+- **Log:** adding one row to your sheet for one application.
+- **Column mapping:** the one-time step where you tell the extension which of your columns holds company, role, date, status and link.
+- **Sign-in (OAuth):** Google's way of letting an app act on your account with only the access you approve, here Sheets only.
+- **Decision log:** a list of the technical choices made in the project, each with the options, the evidence and why one was chosen.
