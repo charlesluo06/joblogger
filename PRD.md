@@ -53,10 +53,11 @@ Status: DRAFT, waiting for Charles's approval (Stage 1 gate). Written 2026-12-19
 
 ## 4. What I want to learn
 
-The original goals (LLM structured output, evaluating a classifier) were met by the classifier study, which stays in the repo. Proposed for this scope (Charles to confirm, see open questions):
+The original goals (LLM structured output, evaluating a classifier) were met by the classifier study, which stays in the repo. For this scope (confirmed by Charles 2026-12-19):
 1. How a browser tool is built and why each permission it asks for is needed.
-2. Signing in to a Google service from an app and writing safely to someone's sheet.
-3. Making and recording technical decisions with evidence (the decision log, for interviews).
+2. Making and recording technical decisions with evidence (the decision log, for interviews).
+
+Google sign-in is built and explained only as far as the project needs; it is not a learning goal.
 
 Method stays the same: Claude writes the code; Charles predicts, reads key snippets, explains back and answers quizzes.
 
@@ -76,12 +77,14 @@ Method stays the same: Claude writes the code; Charles predicts, reads key snipp
 - A status dashboard, badge or tab beyond the tool's own messages.
 - Trackers other than Google Sheets; other users; publishing the tool publicly.
 - Reminders, notifications, mobile.
+- A suggested SWE / AI tag on each row.
 
 ## 6. Open questions (each answered before Stage 3)
 
-1. **SWE / AI tag:** keep the suggested tag from the first PRD (writes "suggested: SWE" or "suggested: AI" from the title into a tag column), or drop it from v1?
-2. **Learning goals:** confirm or change the three in section 4.
-3. **Repo name:** keep "email-tracker" or rename?
+None open. Answered by Charles on 2026-12-19:
+1. **SWE / AI tag:** dropped from v1 (added to out of scope).
+2. **Learning goals:** keep the browser-tool and decision-log goals; drop Google sign-in as a goal (section 4).
+3. **Repo name:** keep "email-tracker".
 
 ## Plain-language glossary
 
