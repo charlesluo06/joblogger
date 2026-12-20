@@ -54,6 +54,7 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B19 | Making the setup preview trustworthy | Same next-row code as the writer; checked against an independent read |
 | **Task 5: sheet writer** | | |
 | B20 | How the five cells are written and undone | Typed cell updates in one call; Undo restores contents and formatting |
+| B21 | The logo | A: an orange tile holding a sheet whose bottom row is green with a check |
 
 ---
 
@@ -670,3 +671,16 @@ When a task makes a call, add it here in the same shape:
 ```
 
 Entries B13–B17 came from task 2.
+
+---
+
+### B21. The logo (2026-12-19)
+
+**Options.** Three drawings on a Claude Design canvas (https://claude.ai/artifact/MVJvWVkmZP45LZSfCMKMeg, private), all in the approved theme:
+- **A: the written row (chosen by Charles).** An orange tile holding a small white sheet whose bottom row is green with a check.
+- B: a cream "J" on a dark tile with an orange bar.
+- C: a white card with an orange row sliding in, no tile.
+
+**Why A.** It shows what the tool does: a new row lands in your sheet. The solid orange tile reads at 16 px on both light and dark toolbars, where B's dark tile and C's outline fade. The cost is a second colour (the green "just written" row from the card), next to the single orange accent.
+
+**Files.** `extension/icons/logo.svg` (48 and 128 px) and `logo-small.svg` (16 and 32 px, fewer shapes and no thin lines). `tools/make_icons.js` turns them into the PNGs with headless Chrome.
