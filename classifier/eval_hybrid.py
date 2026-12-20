@@ -2,10 +2,11 @@
 
 Usage:
   python eval_hybrid.py dev                  # reuses the saved LLM dev answers, no model calls
-  python eval_hybrid.py heldout qwen3:8b     # live model calls; allowed ONCE (writes a lock file)
+  python eval_hybrid.py heldout qwen3:8b     # live model calls; allowed ONCE per model (lock file)
+  python eval_hybrid.py heldout qwen3:4b --report-only   # a second model: reported, never used to choose
 
-Held-out safety: the run refuses if the rules file changed since it was frozen, and refuses
-to run a second time. Ambiguous emails are excluded from scores, as on dev.
+Held-out safety: the run refuses if the rules file changed since it was frozen, refuses a
+second run with the same model, and needs --report-only for any model after the first. Ambiguous emails are excluded from scores, as on dev.
 """
 import csv
 import hashlib
@@ -18,7 +19,8 @@ from llm import classify as llm_classify
 from rules import classify as rules_classify
 from scoring import DATA, _read, load_dev, report
 
-LOCK = DATA / "heldout_run.lock"
+def lock_for(model: str) -> Path:
+    return DATA / f"heldout_run_{model.replace(':', '_')}.lock"
 
 
 def load_heldout() -> list[dict]:
@@ -40,8 +42,11 @@ def main() -> None:
     model = sys.argv[2] if len(sys.argv) > 2 else "qwen3:8b"
     if which == "heldout":
         check_frozen()
-        if LOCK.exists():
-            sys.exit("Held-out was already run once. Not running again.")
+        if lock_for(model).exists():
+            sys.exit(f"Held-out was already run once with {model}. Not running again.")
+        if list(DATA.glob("heldout_run_*.lock")) and "--report-only" not in sys.argv:
+            sys.exit("Another model already ran on held-out (the chosen one). A second model needs "
+                     "--report-only: its score is reported, never used to pick the model.")
         rows = load_heldout()
         # LLM on every email, so LLM-only can be scored too; the hybrid reuses these answers.
         llm_classify("warm-up", "warm-up", "", model)
@@ -74,8 +79,8 @@ def main() -> None:
             print(f"  {r['id']}  true={r['label']}  pred={x['category']}  by={x['source']}  rule={x['rule']}")
 
     if which == "heldout":
-        LOCK.write_text("held-out run done\n")
-        print("\nHeld-out lock written: this split is now used up.")
+        lock_for(model).write_text("held-out run done\n")
+        print(f"\nHeld-out lock written for {model}: no second run with this model.")
 
 
 if __name__ == "__main__":
