@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Job Logger task 2 harness (test only)",
+  "version": "0.0.1",
+  "description": "Test only. Opens each task 2 page, takes a page snapshot in every frame, and sends it to the local task 2 server. Remove after task 2.",
+  "permissions": ["scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Run task 2 snapshots" }
+}

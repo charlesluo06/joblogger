@@ -5,6 +5,9 @@
 *.db
 *.json
 !package.json
+!manifest.json
+# copied in by tools/task2/server.js on start
+tools/task2/harness/snapshot.js
 client_secret*
 token*
 secrets/

@@ -1,6 +1,6 @@
 # PRD: One-Click Job Tracker
 
-Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Revised 2026-12-19 after Stage 2 design: logging now starts from a card on the page with a "Log this job" button (F1, F3). Revised again 2026-12-19 after the Stage 3 interrogate (docs/plan-interrogate-grill.md): the card works on any site, so the unknown-site prompt is gone and "Don't show on this site" replaces it (F1, F3); a confirm-once company suggestion for legal entity names (F4). Re-approved by Charles on 2026-12-19, together with PLAN.md. Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
+Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Revised 2026-12-19 after Stage 2 design: logging now starts from a card on the page with a "Log this job" button (F1, F3). Revised again 2026-12-19 after the Stage 3 interrogate (docs/plan-interrogate-grill.md): the card works on any site, so the unknown-site prompt is gone and "Don't show on this site" replaces it (F1, F3); a confirm-once company suggestion for legal entity names (F4). Re-approved by Charles on 2026-12-19, together with PLAN.md. Revised again 2026-12-19 after the Stage 4 20-posting test (approved by Charles 2026-12-19): the before-building target is now zero wrong plus one-click on a repeat visit (success measures); the card also shows on job postings (F1); confirm-once memory works on every site (F4). Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
 
 ## 1. Problem
 
@@ -19,13 +19,13 @@ Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Revised 2026-12
 **Good-enough bar (when v1 is done):** for 7 days, every application Charles submits is logged with the tool, and no row is written with a wrong company or title that he did not correct.
 
 **Numbers to record:**
-- Before building: on about 20 of Charles's recent job postings, how many give the right company and title automatically. Target: 18 of 20 or better.
+- Before building: on about 20 of Charles's recent job postings, how many give the right company and title automatically. Target (revised 2026-12-19 after the test, approved by Charles): zero wrong, and right in one click on a repeat visit to the same site for 18 of 20 or better. First-visit numbers are recorded too. Result: zero wrong; first visit 9 right and 4 asked with the right suggestion; repeat visit 19 of 20 (the 20th, iCIMS, could not be loaded that day).
 - During the 7-day trial: applications logged; how often he had to type the company or title himself; how often he corrected a row afterwards; wrong rows written without his correction (target: 0); duplicates prevented.
 
 ## 3. Key features and acceptance criteria
 
 **F1. One-click log from a card on the page.**
-- Given Charles opens an application form on any site (and hasn't hidden the card on that site), then a small card appears in the top-right corner of the page showing the company and title it found, marked as not saved yet, with a "Log this job" button. If forms can't be told apart from job postings reliably, the card appears on job postings too. It looks the same on every kind of page.
+- Given Charles opens an application form on any site (and hasn't hidden the card on that site), then a small card appears in the top-right corner of the page showing the company and title it found, marked as not saved yet, with a "Log this job" button. The card also appears on job postings (decided by the 20-posting test: forms were recognized on 15 of 20 jobs, and on Greenhouse the posting and the form are one page). It looks the same on every kind of page.
 - Given the card is showing, when he clicks "Log this job" once, then a row is added to his sheet with company, job title, today's date (MM/DD/YY), status "Applied" (or his chosen wording) and the link to the posting. Nothing is written until he clicks.
 - The card stays while he scrolls and fills in the form, and can be closed; closing it logs nothing. The toolbar button opens the same "Log this job" view for when the card is closed or didn't appear. The card's menu offers "Don't show on this site", which he can undo in setup.
 - Given a row was just written, then the tool shows the logged company and title and offers Undo for a few seconds; Undo puts the row back exactly as it was before (including any formula that was there).
@@ -40,7 +40,8 @@ Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Revised 2026-12
 
 **F4. Never write a half-empty row.**
 - Given the company or title can't be found, when he clicks, then a small form opens with what was found filled in, and nothing is written until he completes and saves it.
-- Given the posting's data names a legal company entity instead of the company shown (for example Workday's "2100 NVIDIA USA"), when he clicks, then the form opens with a suggested company ("NVIDIA") for him to confirm or fix; after he confirms once for that site, later jobs there log in one click.
+- Given the posting's data names a legal company entity instead of the company shown (for example Workday's "2100 NVIDIA USA"), when he clicks, then the form opens with a suggested company ("NVIDIA") for him to confirm or fix.
+- Given he typed or confirmed the company once on a site (for example Tesla, whose pages name no company), then later jobs on that site with the same company data log in one click. A different company name in the data on the same site (Twitch on amazon.jobs) is asked once again.
 
 **F5. No duplicates.**
 - Given the sheet already has a row with the same link, or the same company and title (ignoring letter case, dash style, extra spaces and end punctuation), when he clicks, then no row is added and the tool says "Already logged on MM/DD/YY".

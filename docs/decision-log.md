@@ -42,6 +42,12 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B10 | Form page loses the posting's job | Remember per tab; complete beats incomplete |
 | B11 | How the card is drawn | A frame showing an extension page |
 | B12 | Testing the reader without Chrome | Read a small page snapshot, not raw HTML |
+| **Task 2: the 20-posting test** | | |
+| B13 | How to run the test on real pages | A test-only helper extension; postings sampled from 30 days of history |
+| B14 | Bar missed: add an AI model? | No; new bar is zero wrong plus one click on a repeat visit |
+| B15 | Three wrong reads found | Refuse them: company must be shown on the page, and stricter splits |
+| B16 | Getting Tesla and Amazon to one click | Title from tab title = heading; confirm-once memory on every site |
+| B17 | Card on forms only, or postings too | Both |
 
 ---
 
@@ -277,7 +283,7 @@ Each model gave one invalid answer. Charles predicted the 8B would be slower, an
 - A model on every page.
 - A separate reader per hiring site.
 
-**Evidence.** Not measured yet. That's task 2: about 20 real postings scored against what each page shows.
+**Evidence.** Measured in task 2 (B14): zero wrong; 13 of 20 on first visits, 19 of 20 on repeat visits. No AI model.
 
 **Choice and reason.** Charles: "if the LLM is unnecessary we can scrap it, should just be a simple extension." The model comes back only if fewer than 18 of 20 postings are right or asked with the correct suggestion. A miss opens the fill-in form instead of writing a wrong row. Per-site readers break whenever a site changes its page code.
 
@@ -461,6 +467,107 @@ Each model gave one invalid answer. Charles predicted the 8B would be slower, an
 
 ---
 
+## Task 2: the 20-posting test (2026-12-19)
+
+### B13. How to run the test on real pages
+
+**Question.** The reader has to run on pages loaded in Charles's real Chrome, because Workday, Oracle and Tesla build their pages with scripts. How do we do that for about 70 pages?
+
+**Options.**
+- **A test-only helper extension (chosen).** Loaded once, it opens each page, snapshots every frame, and sends the snapshot to a local server that saves it on the laptop.
+- Browser-automation calls from Claude, one page at a time: about 150 calls, with the reader's code pasted into each.
+
+**Choice and reason.** The helper. It runs unattended, it captures frames from other sites (Greenhouse inside a company site), and the saved snapshots let the rules be rescored in Node any time without reopening pages. Code: `tools/task2/`. Data stays in `~/.emailtracker/data/task2/`.
+
+**The sample (measured from 30 days of Chrome history).** About 160 unique jobs across 15 site families:
+
+| Family | Jobs | Family | Jobs |
+|---|---|---|---|
+| Workday | 39 | Oracle Cloud | 15 |
+| Greenhouse | 19 | iCIMS | 9 |
+| Ashby | 18 | Workable | 6 |
+| Tesla | 16 | SmartRecruiters | 5 |
+| Amazon | 16 | Lever | 3 |
+
+- The 20 core postings follow that mix: 5 Workday, 3 Greenhouse (one inside Stripe's own site), 2 each of Ashby, Tesla, Amazon and Oracle, and 1 each of iCIMS, Workable, SmartRecruiters and Lever.
+- 8 extras cover the rare families. 20 non-job pages include tricky ones: job lists and careers search pages.
+- Lever turned out to be rare for Charles (3 jobs), although the plan treated it as a main site. Tesla, Amazon and Oracle weren't in the plan at all.
+- Most visits came from Simplify or Jobright links, which often land straight on the form.
+
+**Swaps, recorded openly.**
+- Two postings had closed: Sonatype became Pivotal, and McKinstry became Port Authority.
+- iCIMS returned "504 Gateway Timeout" for two different companies (Garmin, ViaSat). It's scored as "asked" and gets checked again in task 7.
+
+### B14. Bar missed: add an AI model?
+
+**Question.** The plan said: under 18 of 20 right (or asked with the correct suggestion), consider an AI model. The first visit scored 13. Add one?
+
+**Evidence (measured, 20 core postings, rules after the B15 fixes).**
+
+| | Right | Asked, good suggestion | Asked | Wrong |
+|---|---|---|---|---|
+| First visit | 9 | 4 | 7 | **0** |
+| Repeat visit (company confirmed once) | 19 | | 1 (iCIMS 504) | **0** |
+
+- None of the misses is a wrong row. Each one opens the fill-in form.
+- They're concentrated on sites Charles applies to again and again: Tesla 16 times and Amazon 16 times in 30 days.
+- Detection: forms recognized on 15 of 20 jobs, postings on 16 of 20. The card stayed silent on all 20 non-job pages.
+- Charles predicted "above the bar", meaning 18 or more. It wasn't, on first visits.
+
+**Options.**
+- An AI model, as the plan's bar says.
+- **Two rules without AI (B16), and a new bar (chosen by Charles).**
+- Accept the result as it is.
+
+**Choice and reason.** No AI model. Its mistakes would be silent wrong rows, the failure the PRD rules out, while today's misses are only questions. It would also add heat and delay. The PRD target becomes: zero wrong, and right in one click on a repeat visit for 18 of 20 or better. First-visit numbers are still recorded.
+
+**Honest limit.** The repeat visit is simulated: the same page is read again with Charles's one confirmation played back. Task 6 checks it for real with a second job on the same site.
+
+### B15. Three wrong reads found
+
+**Question.** The first run produced three rows that would have been wrong. What stops them?
+
+**Evidence (measured).**
+- **Amazon:** the page's data names "Amazon.com Services LLC" and "Twitch Interactive, Inc.". The page shows "AtoZ Amazon".
+- **Workable form:** the tab title "... - Evolv Technologies Inc. - Application" split into the company "Evolv Technologies Inc. - Application".
+- **Taleo:** the heading "Job Description" matched half of the tab title "Job Description - Software Engineer I (346600)", so the job title became the company.
+
+**Choice.**
+- A structured company is written only if the page shows it: in the tab title, a heading or the site name. Otherwise it's asked, with a cleaned suggestion.
+- A web address ("sephora.com") is treated the same way.
+- The tab's "- Application" ending is dropped before splitting.
+- Generic headings ("Job Description", "Apply") can't confirm a split.
+- A "company" containing role words ("Engineer", "Intern") or a 5+ digit number is refused.
+
+**Reason.** Each fix only turns a write into a question, never the reverse, and each has its own unit test. The same rule caught Sephora in the extras.
+
+### B16. Getting Tesla and Amazon to one click
+
+**Question.** Tesla has no structured data, and Amazon's company is never shown on its pages. How do those reach one click without an AI model?
+
+**Choice.**
+1. **Title from the tab title when it equals a heading.** Two visible places agree, the same standard as the title split (B8). This also works when the other half of the tab title isn't a usable company ("... - Jobs - Careers at Apple" confirms the title and leaves the company to ask).
+2. **Confirm-once memory on every site, not only Workday.** It's keyed by the company's site and the name the page's data gives:
+   - The site is the host. On shared hiring sites (Greenhouse, Lever, Ashby and so on) it's the host plus the company part of the path, so two companies on Lever never share an answer.
+   - The data name is part of the key because amazon.jobs posts Amazon and Twitch jobs. Confirming "Amazon" must not log a later Twitch job as Amazon. A new name on a known site is asked once.
+
+**Evidence (measured).** First-visit titles became right on Tesla ×2, SBC, Rippling and Apple. On repeat visits, 19 of 20 core postings and 6 of 8 extras were right in one click, with zero wrong.
+
+### B17. Card on forms only, or postings too
+
+**Question.** The plan left open whether the card shows only on application forms or also on job postings.
+
+**Evidence (measured).**
+- Forms were recognized on 15 of 20 jobs. The misses: Stripe (its apply form isn't on the posting page), Amazon (login wall), Intuitive's one-click form (nothing to see), and ViaSat (504).
+- Postings were recognized on 16 of 20. Showing on either one covers 19 of 20.
+- On Greenhouse, the posting and the form are one page.
+
+**Choice.** Both. The card also shows on a form page with no job signal of its own, such as Oracle's apply steps, when the tab already holds a remembered job.
+
+**Reason.** Forms alone would miss a quarter of jobs. The cost is that the card can appear while Charles is only reading a posting. One × closes it, and nothing is written without a click.
+
+---
+
 ## Adding an entry
 
 When a task makes a call, add it here in the same shape:
@@ -475,4 +582,4 @@ When a task makes a call, add it here in the same shape:
 **What would change it.** (optional)
 ```
 
-Pending: task 2 adds the 20-posting scores and decides two things: whether an AI model is needed (P3), and whether the card shows on forms only or on both postings and forms.
+Entries B13–B17 came from task 2.
