@@ -1,6 +1,6 @@
 # PRD: One-Click Job Tracker
 
-Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
+Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Revised 2026-12-19 after Stage 2 design: logging now starts from a card on the page with a "Log this job" button (F1, F3). Written 2026-12-19 after the pivot grill. Replaces the email-tracker PRD (docs/archive/PRD.md). This PRD says what the tool must do, not how: technical choices from the grill (docs/paste-link-tracker-design.md) are inputs to Stage 3 and are decided there.
 
 ## 1. Problem
 
@@ -24,8 +24,10 @@ Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Written 2026-12
 
 ## 3. Key features and acceptance criteria
 
-**F1. One-click log.**
-- Given Charles is viewing a job posting or its application form, when he clicks the tool's button once, then a row is added to his sheet with company, job title, today's date (MM/DD/YY), status "Applied" (or his chosen wording) and the link to the posting.
+**F1. One-click log from a card on the page.**
+- Given Charles opens an application form on a site he approved, then a small card appears in the top-right corner of the page showing the company and title it found, marked as not saved yet, with a "Log this job" button. If forms can't be told apart from job postings reliably, the card appears on job postings too. It looks the same on every kind of page.
+- Given the card is showing, when he clicks "Log this job" once, then a row is added to his sheet with company, job title, today's date (MM/DD/YY), status "Applied" (or his chosen wording) and the link to the posting. Nothing is written until he clicks.
+- The card stays while he scrolls and fills in the form, and can be closed; closing it logs nothing. The toolbar button opens the same "Log this job" view for when the card is closed or the site isn't approved.
 - Given a row was just written, then the tool shows the logged company and title and offers Undo for a few seconds; Undo removes that row.
 
 **F2. Correct company and title, never invented.**
@@ -33,8 +35,8 @@ Status: APPROVED by Charles on 2026-12-19 (Stage 1 gate passed). Written 2026-12
 - Every company and title written appears on the posting; the tool never guesses or rewrites them, apart from removing a job-ID number stuck to the start or end of a title (for example "R67740").
 
 **F3. Works after moving on to the application form.**
-- Given Charles opened a job posting and then moved on to its application form in the same tab, when he clicks the button on the form, then the job from the posting he came from is logged.
-- The tool always shows which job it is about to log or just logged.
+- Given Charles opened a job posting and then moved on to its application form in the same tab, then the card on the form shows the job from the posting he came from, and clicking "Log this job" logs that job.
+- The tool always shows which job it is about to log or just logged, and where it came from ("From this page" or "From the job page you just left").
 - Given a site the tool doesn't know yet, when he clicks, then it asks whether this is a job posting site and lets him add it, without blocking the current log.
 
 **F4. Never write a half-empty row.**
@@ -91,6 +93,7 @@ None open. Answered by Charles on 2026-12-19:
 - **Job posting:** the web page for one job, the one you apply from.
 - **Application form:** the pages after "Apply" where you fill in your details; they often don't show the job title.
 - **Log:** adding one row to your sheet for one application.
+- **Card:** the small Job Logger box that appears in the top-right corner of a job page or form, with the job it found and the "Log this job" button.
 - **Column setup:** the one-time step where you tell the tool which of your columns holds company, role, date, status and link.
 - **Permission:** what Chrome lets a browser tool see or do. You approve it, and fewer permissions means less the tool could ever see.
 - **Sign-in:** Google's way of letting an app use your account with only the access you approve, here your sheets and nothing else.

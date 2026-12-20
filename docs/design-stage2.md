@@ -12,6 +12,14 @@ Approved by Charles on 2026-12-19. Canvas: https://claude.ai/artifact/1236QS4kti
 
 Look: warm tinted popup background, white rounded cards, Nunito (rounded sans), one orange (#C2410C) used only for things you can press, a soft green highlight for the row just written. A small slice of the sheet (row number, Company, Role, Applied) shows exactly what was written.
 
+## How logging starts (added 2026-12-19, after approval)
+
+- Nothing is logged without a click on **Log this job**.
+- **Card on the page (main way):** when the tool spots an application form on an approved site, a card slides into the top-right corner, just under the browser toolbar. It shows the company, title and a source line ("From this page" / "From the job page you just left"). The row has a dashed outline, meaning not saved yet. Below it: Log this job, a small "Edit first" link, and × to close. After Log, the card turns green ("Logged in row N") with Undo and Open my sheet.
+- **One card everywhere:** a description page, a form page, or both on one page all get the same card; only the source line changes. If forms can't be told from job pages reliably, the card shows on both (to be tested in Stage 3, alongside the 20-posting test).
+- **Toolbar popup (backup):** for a closed card or an unapproved site. It shows "Found this job" with the dashed row and Log this job, then the screens below.
+- Cost: reading pages on approved hiring sites in the background; Chrome warns about this at install.
+
 ## What each screen must show
 
 1. **Just logged:** "Logged" line, the sheet slice with the new row highlighted (row number, company, full title, date), status and link saved, Undo with a countdown, Open my sheet.
