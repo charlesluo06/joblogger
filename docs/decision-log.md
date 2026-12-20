@@ -52,6 +52,8 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B18 | Keeping the extension's ID fixed | Our own key pair, public half in the manifest |
 | **Task 4: setup page** | | |
 | B19 | Making the setup preview trustworthy | Same next-row code as the writer; checked against an independent read |
+| **Task 5: sheet writer** | | |
+| B20 | How the five cells are written and undone | Typed cell updates in one call; Undo restores contents and formatting |
 
 ---
 
@@ -615,6 +617,41 @@ Each model gave one invalid answer. Charles predicted the 8B would be slower, an
 - **An independent read agreed with the page.** A separate Python read, using none of the extension's code, gave next row 26, the six dropdown words and the C26 formula. The page showed the same.
 - **The guesses were right on the first try:** all five columns, as Charles predicted.
 - **The warning and the save both work.** Pointing Link at the Emailed column showed the warning and disabled Save, and the saved setup survived a Chrome restart.
+
+---
+
+## Task 5: sheet writer (2026-12-19)
+
+### B20. How the five cells are written and undone
+
+**Question.** How do we write one row so it can't damage the sheet, and so Undo puts it back exactly?
+
+**Options.**
+- Write the values as if typed (`USER_ENTERED`), with an apostrophe guard for values starting with = + - @. This was the plan.
+- **Typed cell updates (`updateCells`) in one batch call (chosen).**
+
+**Choice.**
+- **Each cell gets its exact type.** Text is stored as text, so a company starting with "=" can never run as a formula. The date is stored as a real date number (days since 12/30/1899), so the sheet's mm/dd/yy format and its strict date rule both accept it.
+- **All five cells change in one call,** all or nothing.
+- **Before writing, the tool reads each cell's contents (formulas included) and its formatting.**
+- **Undo writes both back,** and only if the five cells still hold what was written. Otherwise it says which cell Charles changed.
+- **Writes go one at a time** through a queue (`serial()`).
+
+**Why formatting too (found by the diff).** On the first real log the diff showed 6 changes, not 5. When a web address is written into a cell, Sheets turns that cell into a clickable link on its own. A clickable link is fine to keep, but a contents-only Undo left the link formatting behind, so Undo saved formatting too.
+
+**Evidence (measured on tracker-copy).** The whole copy is 5 tabs and 113,170 cells. Each one was compared by `setup/sheet_diff.py`, which uses its own sign-in and none of the extension's code.
+
+| Run | Result |
+|---|---|
+| Log | Row 26 written. Exactly the 5 cells changed, plus Sheets' automatic link format on the Link cell. The Status formula was replaced. |
+| Same link with tracking added, different title | Duplicate, caught by link: "row 26, 12/19/26". No change. |
+| Same company and title, other link | Duplicate, caught by name. No change. |
+| Bad token / no network / renamed tab / no title | signed-out / offline / sheet-changed / needs-input. No change. |
+| Undo | **0 differences** from before, formula back |
+| Three clicks at once (two jobs, then the first again) | Rows 26 and 27, then "duplicate of row 27". Undoing both gave 0 differences. |
+| Undo after Charles edited the company cell by hand | Refused, naming the cell, so his edit is kept. After the edit was reverted, Undo gave 0 differences. |
+
+**How it was run.** `tools/task5/run.js` ran the extension's own `sheet.js` in Node, with a real token from `setup/print_token.py`. In the extension, the same code runs in the worker behind a queue, with the last log and any waiting job kept in Chrome's session storage. The card that calls it comes in task 7.
 
 ---
 

@@ -6,6 +6,7 @@
  *   { ok: false, reason: "signed-out" | "no-access" | "not-found" | "offline" | "other", detail }
  */
 (function (root) {
+  const T = typeof module === "object" && module.exports ? require("./normalize.js") : root.JobLoggerText;
   const API = "https://sheets.googleapis.com/v4/spreadsheets";
   const FIELDS = /** @type {const} */ (["company", "role", "date", "status", "link"]);
 
@@ -72,12 +73,67 @@
     return (c.values || []).map((v) => v.userEnteredValue).filter(Boolean);
   }
 
+  /** Sheets stores dates as days since 12/30/1899. Today as that number, from the laptop's local date. */
+  function dateSerial(d) {
+    return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000;
+  }
+
+  function mmddyy(d) {
+    return [d.getMonth() + 1, d.getDate(), d.getFullYear() % 100].map((n) => String(n).padStart(2, "0")).join("/");
+  }
+
+  /**
+   * Is this job already in the sheet? By link first (tracking parts of the address ignored), then by company
+   * and title with the matching key. rows: [{ row, company, role, link, date }]
+   */
+  function findDuplicate(job, rows) {
+    const link = job.url ? T.linkKey(job.url) : "";
+    if (link) {
+      const hit = rows.find((r) => r.link && T.linkKey(r.link) === link);
+      if (hit) return { row: hit.row, date: hit.date, by: "link" };
+    }
+    const c = T.normalize(job.company), t = T.normalize(job.title);
+    const hit = rows.find((r) => T.normalize(r.company) === c && T.normalize(r.role) === t);
+    return hit ? { row: hit.row, date: hit.date, by: "name" } : null;
+  }
+
+  /**
+   * The five cells for one log, each with its exact type. Text goes in as text (a value starting with "=" can
+   * never run as a formula), the date as a real date number, so the sheet's mm/dd/yy format and date rule hold.
+   */
+  function cellsFor(job, statusWord, now) {
+    return {
+      company: { stringValue: job.company },
+      role: { stringValue: job.title },
+      date: { numberValue: dateSerial(now) },
+      status: { stringValue: statusWord },
+      link: { stringValue: job.url },
+    };
+  }
+
+  /** Same cell contents? (undefined/null both mean empty.) */
+  function sameCell(a, b) {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  }
+
+  /** Run jobs one at a time, in order: two fast clicks can never pick the same row. */
+  function serial() {
+    let tail = Promise.resolve();
+    return (fn) => {
+      const run = tail.then(fn, fn);
+      tail = run.catch(() => {});
+      return run;
+    };
+  }
+
   // ---------- Google calls ----------
 
-  async function call(token, url) {
+  async function call(token, url, body) {
     let res;
     try {
-      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      res = await fetch(url, body === undefined
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     } catch (e) {
       return { ok: false, reason: "offline", detail: String(e) };
     }
@@ -151,7 +207,107 @@
       cols, statusOptions, linkRule, nextRow, before };
   }
 
-  const api = { FIELDS, colLetter, sheetIdFrom, guessColumns, nextRowFrom, listOptions, readHeader, loadSetup };
+  // ---------- writing (task 5) ----------
+
+  /** The tab's numeric id, needed to address single cells. A renamed or deleted tab -> "sheet-changed". */
+  async function tabGid(token, sheetId, tab) {
+    const meta = await call(token, `${API}/${encodeURIComponent(sheetId)}?fields=sheets.properties(sheetId,title)`);
+    if (!meta.ok) return meta;
+    const hit = meta.data.sheets.find((s) => s.properties.title === tab);
+    return hit ? { ok: true, gid: hit.properties.sheetId } : { ok: false, reason: "sheet-changed", detail: `tab "${tab}" not found` };
+  }
+
+  /** Company, Role, Link and Date columns as rows (for the duplicate check), plus the next row. */
+  async function readRows(token, setup) {
+    const { sheetId, tab, cols } = setup;
+    const want = ["company", "role", "link", "date"];
+    const ranges = want.map((f) => `ranges=${encodeURIComponent(`${q(tab)}!${colLetter(cols[f])}2:${colLetter(cols[f])}`)}`).join("&");
+    const got = await call(token, `${API}/${encodeURIComponent(sheetId)}/values:batchGet?majorDimension=COLUMNS&${ranges}`);
+    if (!got.ok) return got;
+    const columns = got.data.valueRanges.map((v) => v.values?.[0] ?? []);
+    const [company, role, link, date] = columns;
+    const n = Math.max(...columns.map((c) => c.length));
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      if (company[i] || role[i] || link[i]) rows.push({ row: i + 2, company: company[i] ?? "", role: role[i] ?? "", link: link[i] ?? "", date: date[i] ?? "" });
+    }
+    return { ok: true, rows, nextRow: nextRowFrom([company, role, link]) };
+  }
+
+  /**
+   * What the five target cells hold right now, exactly: contents (formulas as formulas) and formatting.
+   * Formatting is kept because Sheets turns a written web address into a clickable link on its own (task 5),
+   * and Undo must put that cell back exactly. -> { cells: {field: value|null}, formats: {field: format|null} }
+   */
+  async function readCells(token, setup, row) {
+    const { sheetId, tab, cols } = setup;
+    const ranges = FIELDS.map((f) => `ranges=${encodeURIComponent(`${q(tab)}!${colLetter(cols[f])}${row}`)}`).join("&");
+    const got = await call(token, `${API}/${encodeURIComponent(sheetId)}?includeGridData=true&fields=sheets.data(rowData.values(userEnteredValue,userEnteredFormat))&${ranges}`);
+    if (!got.ok) return got;
+    const data = got.data.sheets[0].data;
+    const cells = {}, formats = {};
+    FIELDS.forEach((f, i) => {
+      const v = data[i]?.rowData?.[0]?.values?.[0];
+      cells[f] = v?.userEnteredValue ?? null;
+      formats[f] = v?.userEnteredFormat ?? null;
+    });
+    return { ok: true, cells, formats };
+  }
+
+  /**
+   * Set the five cells in one call (all or nothing). A log sets contents only; formatting and rules are left
+   * alone. Undo passes the saved formats too, so contents and formatting both return to exactly what they were.
+   */
+  async function writeCells(token, setup, gid, row, cells, formats) {
+    const requests = FIELDS.map((f) => {
+      const value = {};
+      if (cells[f]) value.userEnteredValue = cells[f];
+      if (formats && formats[f]) value.userEnteredFormat = formats[f];
+      return {
+        updateCells: {
+          start: { sheetId: gid, rowIndex: row - 1, columnIndex: setup.cols[f] },
+          rows: [{ values: [value] }],
+          fields: formats ? "userEnteredValue,userEnteredFormat" : "userEnteredValue",
+        },
+      };
+    });
+    return call(token, `${API}/${encodeURIComponent(setup.sheetId)}:batchUpdate`, { requests });
+  }
+
+  /**
+   * One log: duplicate check, next row, read the five cells as they are, write the five cells.
+   * Returns LogResult (PLAN.md): logged | duplicate | needs-input | failed.
+   */
+  async function logJob(token, setup, job, now = new Date()) {
+    const missing = ["company", "title"].filter((k) => !String(job[k] ?? "").trim());
+    if (missing.length || !job.url) return { kind: "needs-input", job, missing };
+    const gid = await tabGid(token, setup.sheetId, setup.tab);
+    if (!gid.ok) return { kind: "failed", reason: gid.reason, detail: gid.detail, job };
+    const rows = await readRows(token, setup);
+    if (!rows.ok) return { kind: "failed", reason: rows.reason, detail: rows.detail, job };
+    const dup = findDuplicate(job, rows.rows);
+    if (dup) return { kind: "duplicate", row: dup.row, date: dup.date, by: dup.by, job };
+    const row = rows.nextRow;
+    const before = await readCells(token, setup, row);
+    if (!before.ok) return { kind: "failed", reason: before.reason, detail: before.detail, job };
+    const written = cellsFor(job, setup.statusWord, now);
+    const res = await writeCells(token, setup, gid.gid, row, written);
+    if (!res.ok) return { kind: "failed", reason: res.reason, detail: res.detail, job };
+    return { kind: "logged", row, job, before: before.cells, beforeFormats: before.formats, written, gid: gid.gid, date: mmddyy(now) };
+  }
+
+  /** Undo: only if the five cells still hold what was written; then put back exactly what was there. */
+  async function undoLog(token, setup, logged) {
+    const now = await readCells(token, setup, logged.row);
+    if (!now.ok) return now;
+    const changed = FIELDS.filter((f) => !sameCell(now.cells[f], logged.written[f]));
+    if (changed.length) return { ok: false, reason: "changed", fields: changed };
+    const res = await writeCells(token, setup, logged.gid, logged.row, logged.before, logged.beforeFormats);
+    return res.ok ? { ok: true } : res;
+  }
+
+  const api = { FIELDS, colLetter, sheetIdFrom, guessColumns, nextRowFrom, listOptions, readHeader, loadSetup,
+    dateSerial, mmddyy, findDuplicate, cellsFor, sameCell, serial, readRows, readCells, logJob, undoLog };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.JobLoggerSheet = api;
 })(globalThis);

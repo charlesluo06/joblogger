@@ -58,7 +58,20 @@
     return r;
   }
 
-  const api = { decodeEntities, cleanText, normalize, trimIds };
+  // Query parts that name the job itself (Stripe's gh_jid, Eightfold's pid, Taleo's job); everything else
+  // (utm_source, ref, src, gh_src, fbclid, jr_id...) is tracking and is dropped before comparing links.
+  const JOB_PARAMS = /^(gh_jid|jobid|job_id|jobseqno|pid|job|id|req|reqid|requisitionid|jid)$/i;
+
+  /** The key two links are compared by: host and path without "www." or trailing "/", plus job-naming query parts. */
+  function linkKey(url) {
+    let u;
+    try { u = new URL(String(url).trim()); } catch { return String(url ?? "").trim().toLowerCase(); }
+    const keep = [...u.searchParams.entries()].filter(([k]) => JOB_PARAMS.test(k)).sort(([a], [b]) => a.localeCompare(b));
+    const path = u.pathname.replace(/\/+$/, "").toLowerCase();
+    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${path}${keep.length ? "?" + keep.map(([k, v]) => `${k.toLowerCase()}=${v}`).join("&") : ""}`;
+  }
+
+  const api = { decodeEntities, cleanText, normalize, trimIds, linkKey };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.JobLoggerText = api;
 })(globalThis);

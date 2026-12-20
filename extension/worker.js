@@ -6,8 +6,18 @@
  *
  * Messages (task 4): loadSetup (read only), saveSetup, unhideSite.
  */
-importScripts("sheet.js");
-const { loadSetup, sheetIdFrom, FIELDS } = /** @type {any} */ (globalThis).JobLoggerSheet;
+importScripts("normalize.js", "sheet.js");
+const { loadSetup, sheetIdFrom, FIELDS, logJob, undoLog, serial } = /** @type {any} */ (globalThis).JobLoggerSheet;
+
+/** One write at a time (task 5): two fast clicks can never pick the same row. */
+const queue = serial();
+
+/** Trial counts (task 9), kept on the laptop only. */
+async function count(name) {
+  const { counts = {} } = await chrome.storage.local.get("counts");
+  counts[name] = (counts[name] || 0) + 1;
+  await chrome.storage.local.set({ counts });
+}
 
 /** A Google token from Chrome's own sign-in. interactive=true may show Google's consent window once. */
 async function getToken(interactive) {
@@ -51,6 +61,41 @@ const handlers = {
     const { sheetId, tab, cols, statusWord } = msg.setup;
     await chrome.storage.local.set({ setup: { sheetId, tab, cols, statusWord: statusWord.trim(), savedAt: new Date().toISOString() } });
     return { ok: true };
+  },
+  /**
+   * Log one job. The result is LogResult (PLAN.md). The last write is kept in session storage for Undo;
+   * a failed job is kept as the waiting job, so nothing is lost if Chrome stops this worker.
+   */
+  async logJob(msg) {
+    const { setup } = await chrome.storage.local.get("setup");
+    if (!validSetup(setup)) return { kind: "failed", reason: "no-setup", job: msg.job };
+    const result = await queue(() => withToken(async (token) => {
+      const r = await logJob(token, setup, msg.job);
+      // withToken retries on "signed-out"; give it that shape for failed writes.
+      return r.kind === "failed" ? { ok: false, reason: r.reason, result: r } : { ok: true, result: r };
+    }));
+    const r = result.result ?? { kind: "failed", reason: result.reason, detail: result.detail, job: msg.job };
+    if (r.kind === "logged") {
+      await chrome.storage.session.set({ lastLog: { ...r, at: Date.now() }, waitingJob: null });
+      await count("logs");
+    } else if (r.kind === "failed") {
+      await chrome.storage.session.set({ waitingJob: msg.job });
+      await count(`failed:${r.reason}`);
+    } else if (r.kind === "duplicate") {
+      await count("duplicatesStopped");
+    }
+    return r;
+  },
+  async undo() {
+    const { setup } = await chrome.storage.local.get("setup");
+    const { lastLog } = await chrome.storage.session.get("lastLog");
+    if (!lastLog) return { ok: false, reason: "nothing-to-undo" };
+    const res = await queue(() => withToken((token) => undoLog(token, setup, lastLog)));
+    if (res.ok) {
+      await chrome.storage.session.set({ lastLog: null });
+      await count("undos");
+    }
+    return res;
   },
   async unhideSite(msg) {
     const { hiddenSites = [] } = await chrome.storage.local.get("hiddenSites");
