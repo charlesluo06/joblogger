@@ -202,7 +202,7 @@ const screens = {
   duplicate: () => [
     h("div", { class: "panel" }, h("div", { class: "title calm" }, "You already logged this one"),
       slice("old", { row: state.row, company: state.company ?? job?.company, title: state.role ?? job?.title, date: state.date }),
-      h("div", { class: "note" }, `${state.by === "link" ? "Same link" : "Same company and title"} as row ${state.row}. Nothing new was added.`)),
+      h("div", { class: "note" }, `Already logged${state.date ? ` on ${state.date}` : ""}: ${state.by === "link" ? "same link" : "same company and title"} as row ${state.row}. Nothing new was added.`)),
     h("button", { class: "btn ghost", onclick: () => openUrl(sheetUrl(state.row)) }, `Show me row ${state.row}`)],
 
   failed: () => {
