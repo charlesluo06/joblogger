@@ -58,6 +58,8 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | **Task 6: reading and remembering** | | |
 | B22 | What a tab remembers between the posting and the form | A job slot plus a same-site "maybe" slot; the same job keeps the posting's link |
 | B23 | Data a one-page app leaves behind | The data's title must also be shown on the page; otherwise it is stale |
+| **Task 7: card and popup** | | |
+| B24 | How the card sits on a page, and who may log | A frame holding card.html; it must claim a one-time code before the worker takes a log from it |
 
 ---
 
@@ -730,3 +732,61 @@ Entries B13–B17 came from task 2.
 - After the fix, the same click shows job 2 with its own link.
 - Task 2's score is unchanged.
 - Of the 28 saved frames with job data, only Microsoft's sign-in step now skips its data title. It shows neither the title nor a heading, and the replay still shows the right job there from the posting.
+
+---
+
+## Task 7: card and popup (2026-12-20)
+
+### B24. How the card sits on a page, and who may log
+
+**Question.** The card lives on other people's web pages. How do we keep the page's styles and scripts away from it, and stop a page from logging jobs through it?
+
+**Options.**
+- Draw the card straight into the page (closed shadow DOM). A page can't read it, but our font has to be added to the page itself, and the popup would need a second copy of the card.
+- **A frame holding the extension's own card.html (chosen),** the same file the toolbar popup uses.
+
+**The catch.** Any site can read a frame's address and embed card.html itself.
+
+**Choice.**
+- **One-time code.** Before adding the frame, the page script asks the worker for a one-time code and puts it in the frame's address. The card hands it back once ("claim"), and from then on the worker takes messages only from that frame.
+- **Each sender may only send its own messages:**
+
+| Sender | Allowed to send |
+|---|---|
+| Page script | Page reads and a code request only |
+| Setup page and popup | Anything (websites can't embed them) |
+| A copy of the card reusing the code | Refused |
+
+- **Messages from the page carry nothing.** The card always asks the worker for the job itself, so a page can't feed it one.
+- **× hides the card for that job,** until the tab shows a different job.
+
+**Evidence.**
+- **Gate check** (`tools/task7/gate-check.js`, the worker run in Node): page script logging is refused; an unclaimed card is refused; a second claim of the same code is refused; the claimed card is allowed; the setup tab is allowed.
+- **Every card state on a test page** (`tools/task7/card-preview.html`: the real card files with a stand-in worker, screenshots compared with the canvas):
+  - found / ready
+  - logged from the form page, with the Undo countdown
+  - confirm company (NVIDIA)
+  - title missing
+  - already logged
+  - not saved yet (waiting job)
+  - Undo refused after a hand edit
+  - set up first
+  - popup with no job and the limited-site-access warning
+- **Charles on real pages, tracker-copy** (whole-sheet diff):
+  - Log then Undo left no change.
+  - A second Log of Pivotal wrote row 26, and the reload then said "already logged".
+  - NVIDIA asked "Check the company" once (row 27). The second NVIDIA job logged in one click (row 28).
+  - × and "Don't show on this site" wrote nothing.
+  - The diff showed exactly those 3 rows (15 cells plus Sheets' link format). Restoring them gave **0 differences**.
+
+**Found while testing.**
+- **A script name the browser reserves.** card.js named a function `top`, a name every page already uses and can't replace, so the whole script was refused. Renamed.
+- **The setup page was refused by the gate.** It runs in a tab, so the first version of the gate treated it like a web page. Fixed, and covered by the gate check.
+- **My browser tool can't act on a page that holds another extension's frame.** So the card on real pages was checked by Charles, and the states on the test page.
+- **iCIMS still returns 504 after 10 s** (ViaSat), the same as in task 2. It stays unchecked.
+
+**Also in this task.**
+- Nunito is bundled (`extension/fonts/`, open font licence).
+- The setup page follows the canvas (numbered steps, columns three across), and warns when Chrome's site access is limited.
+- The duplicate check never matches a half-read job by name.
+- `setup/sheet_diff.py restore` cleans test rows from the copy.

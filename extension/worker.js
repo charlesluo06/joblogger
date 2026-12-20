@@ -5,11 +5,11 @@
  * live in chrome.storage.local.
  *
  * Messages: loadSetup (read only), saveSetup, unhideSite (task 4); logJob, undo (task 5);
- * pageRead, tabView, confirmCompany (task 6).
+ * pageRead, tabView, confirmCompany (task 6); preview, hideSite (task 7).
  */
 importScripts("normalize.js", "sheet.js", "extract.js", "tabs.js");
 const G = /** @type {any} */ (globalThis);
-const { loadSetup, sheetIdFrom, FIELDS, logJob, undoLog, serial } = G.JobLoggerSheet;
+const { loadSetup, sheetIdFrom, FIELDS, logJob, undoLog, serial, previewRow } = G.JobLoggerSheet;
 const { extract, siteKeyOf } = G.JobLoggerExtract;
 const Tabs = G.JobLoggerTabs;
 
@@ -45,7 +45,10 @@ async function tabView(tabId, tabUrl) {
   const hidden = hiddenSites.includes(siteKeyOf(tabUrl));
   // The card shows on postings and forms (PLAN "When the card appears"); never on a hidden site.
   const show = !hidden && (page.isJob || page.isForm);
-  return { view, show, hidden, page };
+  const { setup } = await chrome.storage.local.get("setup");
+  const { waitingJob } = await chrome.storage.session.get("waitingJob");
+  return { view, show, hidden, page, tabUrl, siteKey: siteKeyOf(tabUrl), waitingJob: waitingJob ?? null,
+    setup: validSetup(setup) ? { sheetId: setup.sheetId, tab: setup.tab, statusWord: setup.statusWord } : null };
 }
 
 /** Tell the tab's top page (frame 0) what to show. The page may be gone; that's fine. */
@@ -74,13 +77,13 @@ async function getToken(interactive) {
 }
 
 /** Run a Sheets call with a token; if Google says the token is stale, drop it from Chrome's cache and retry once. */
-async function withToken(fn) {
-  let token = await getToken(true);
+async function withToken(fn, interactive = true) {
+  let token = await getToken(interactive);
   if (!token) return { ok: false, reason: "signed-out", detail: "Chrome gave no token" };
   let res = await fn(token);
   if (!res.ok && res.reason === "signed-out") {
     await chrome.identity.removeCachedAuthToken({ token });
-    token = await getToken(true);
+    token = await getToken(interactive);
     if (token) res = await fn(token);
   }
   return res;
@@ -122,17 +125,37 @@ const handlers = {
       await chrome.storage.session.set({ lastLog: { ...r, at: Date.now() }, waitingJob: null });
       await count("logs");
     } else if (r.kind === "failed") {
-      await chrome.storage.session.set({ waitingJob: msg.job });
+      await chrome.storage.session.set({ waitingJob: { ...msg.job, reason: r.reason } });
       await count(`failed:${r.reason}`);
     } else if (r.kind === "duplicate") {
+      await chrome.storage.session.set({ waitingJob: null });
       await count("duplicatesStopped");
     }
     return r;
   },
-  async undo() {
+  /**
+   * The page script asks for a one-time code before it adds the card frame (task 7). Any site can read the
+   * frame's address and embed card.html itself, so the card must hand this code back (claimCard) before the
+   * worker takes a log from it.
+   */
+  async cardNonce(_msg, sender) {
+    if (sender.tab?.id == null || sender.frameId !== 0) return { ok: false };
+    const nonce = crypto.randomUUID();
+    await chrome.storage.session.set({ [`card:${sender.tab.id}`]: { nonce, frameId: null } });
+    return { ok: true, nonce };
+  },
+  async claimCard(msg, sender) {
+    const key = `card:${sender.tab?.id}`;
+    const rec = (await chrome.storage.session.get(key))[key];
+    if (!rec || !msg.nonce || rec.nonce !== msg.nonce || rec.frameId != null) return { ok: false };
+    await chrome.storage.session.set({ [key]: { nonce: rec.nonce, frameId: sender.frameId } });
+    return { ok: true };
+  },
+  /** The card's Undo undoes its own row only, never a later log from another tab. */
+  async undo(msg) {
     const { setup } = await chrome.storage.local.get("setup");
     const { lastLog } = await chrome.storage.session.get("lastLog");
-    if (!lastLog) return { ok: false, reason: "nothing-to-undo" };
+    if (!lastLog || (msg.row != null && lastLog.row !== msg.row)) return { ok: false, reason: "nothing-to-undo" };
     const res = await queue(() => withToken((token) => undoLog(token, setup, lastLog)));
     if (res.ok) {
       await chrome.storage.session.set({ lastLog: null });
@@ -157,6 +180,25 @@ const handlers = {
       return { ...next, page };
     });
     await pushView(tabId, tabUrl);
+    return { ok: true };
+  },
+  /**
+   * Task 7: the card's sheet slice before anything is written (row above, next row, already logged?).
+   * Never pops up Google's sign-in on its own: a page load is not a click.
+   */
+  async preview(msg) {
+    const { setup } = await chrome.storage.local.get("setup");
+    if (!validSetup(setup)) return { ok: false, reason: "no-setup" };
+    return withToken((token) => previewRow(token, setup, msg.job), false);
+  },
+  /** "Don't show on this site" from the card menu; undone from the setup page. */
+  async hideSite(msg, sender) {
+    const site = msg.siteKey;
+    if (!site) return { ok: false };
+    const { hiddenSites = [] } = await chrome.storage.local.get("hiddenSites");
+    if (!hiddenSites.includes(site)) await chrome.storage.local.set({ hiddenSites: [...hiddenSites, site] });
+    await count("sitesHidden");
+    if (sender.tab?.id != null && sender.tab.url) await pushView(sender.tab.id, sender.tab.url);
     return { ok: true };
   },
   /** The card and popup ask what this tab holds (task 7). */
@@ -190,10 +232,33 @@ const handlers = {
   },
 };
 
+/*
+ * Who may send what (task 7). Extension pages outside a tab (setup page, toolbar popup) may send anything.
+ * Inside a tab, the page script (a content script) may only report reads and ask for a card code; every
+ * other message must come from the card frame that claimed this tab's one-time code.
+ */
+const FROM_PAGE_SCRIPT = new Set(["pageRead", "cardNonce"]);
+const EXT_ORIGIN = chrome.runtime.getURL("");
+const CARD_URL = chrome.runtime.getURL("card.html");
+async function allowed(msg, sender) {
+  if (sender.id !== chrome.runtime.id) return false;
+  if (!sender.tab) return true;
+  // The setup page open in a tab: an extension page that websites can't embed (not web-accessible).
+  if (sender.url?.startsWith(EXT_ORIGIN) && !sender.url.startsWith(CARD_URL)) return true;
+  if (FROM_PAGE_SCRIPT.has(msg.type)) return true;
+  if (msg.type === "claimCard") return !!sender.url?.startsWith(CARD_URL);
+  if (!sender.url?.startsWith(CARD_URL)) return false;
+  const key = `card:${sender.tab.id}`;
+  const rec = (await chrome.storage.session.get(key))[key];
+  return !!rec && rec.frameId === sender.frameId;
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];
   if (!handler) return reply({ ok: false, reason: "unknown-message" });
-  handler(msg, sender).then(reply, (e) => reply({ ok: false, reason: "other", detail: String(e) }));
+  allowed(msg, sender)
+    .then((ok) => (ok ? handler(msg, sender) : { ok: false, reason: "not-allowed" }))
+    .then(reply, (e) => reply({ ok: false, reason: "other", detail: String(e) }));
   return true; // the reply comes later
 });
 
@@ -213,7 +278,6 @@ chrome.tabs.onCreated.addListener((tab) => {
 
 // A closed tab's memory goes with it.
 chrome.tabs.onRemoved.addListener((tabId) => {
-  memQueue(() => chrome.storage.session.remove(tabKey(tabId)));
+  memQueue(() => chrome.storage.session.remove([tabKey(tabId), `card:${tabId}`]));
 });
 
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());

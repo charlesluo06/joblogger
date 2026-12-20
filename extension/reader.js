@@ -54,11 +54,54 @@
     timers.forEach(clearTimeout);
   }
 
+  /**
+   * The card on the page (task 7): a frame holding card.html, top-right, just under the toolbar, fixed while
+   * scrolling. The frame keeps the page's styles out and the page's scripts away from the card. × hides it
+   * for this job until the tab shows a different job.
+   */
+  const card = {
+    /** @type {HTMLIFrameElement|null} */ frame: null,
+    dismissed: "",
+    key: "",
+    async update(msg) {
+      const key = msg.view?.job?.url || location.href;
+      if (!msg.show || this.dismissed === key) return this.remove();
+      this.key = key;
+      if (this.frame?.isConnected) return this.frame.contentWindow?.postMessage({ jobLogger: "refresh" }, CARD_ORIGIN);
+      const code = await chrome.runtime.sendMessage({ type: "cardNonce" }).catch((e) => ({ ok: false, error: String(e) }));
+      if (msg.debug) document.documentElement.dataset.jobLoggerCard = JSON.stringify({ code: code?.ok ? "ok" : code });
+      if (!code?.ok || this.frame?.isConnected) return;
+      const f = document.createElement("iframe");
+      f.src = `${chrome.runtime.getURL("card.html")}#${code.nonce}`;
+      f.title = "Job Logger";
+      f.setAttribute("allowtransparency", "true");
+      f.style.cssText = "all:initial;position:fixed;top:4px;right:4px;width:372px;height:0;border:0;z-index:2147483647;" +
+        "background:transparent;color-scheme:normal;display:block;visibility:visible;opacity:1;transform:none;";
+      document.documentElement.append(f);
+      this.frame = f;
+    },
+    remove() {
+      this.frame?.remove();
+      this.frame = null;
+    },
+  };
+  const CARD_ORIGIN = new URL(chrome.runtime.getURL("")).origin;
+
+  // Only our own frame may size or close the card: a page can't fake event.source.
+  addEventListener("message", (e) => {
+    if (!card.frame || e.source !== card.frame.contentWindow || e.origin !== CARD_ORIGIN) return;
+    if (e.data?.jobLogger === "height") card.frame.style.height = `${Math.min(Number(e.data.height) || 0, innerHeight - 8)}px`;
+    if (e.data?.jobLogger === "close") {
+      card.dismissed = card.key;
+      card.remove();
+    }
+  });
+
   if (window.top === window) {
-    // The worker tells the top page which job this tab holds and whether to show the card (drawn in task 7).
+    // The worker tells the top page which job this tab holds and whether to show the card.
     chrome.runtime.onMessage.addListener((msg) => {
       if (msg?.type !== "tabJob") return;
-      g.JobLoggerCard?.update(msg);
+      card.update(msg);
       // Debug only (turned on from the setup page with ?debug=1): lets a test read what the card would show.
       if (msg.debug) document.documentElement.dataset.jobLogger = JSON.stringify({ show: msg.show, ...msg.view && {
         company: msg.view.job.company, title: msg.view.job.title, companyStatus: msg.view.job.companyStatus,

@@ -54,3 +54,9 @@ test("queue runs one at a time, in order, even when the first fails", async () =
   assert.equal(await fast, "ok");
   assert.deepEqual(order, ["a", "b"]);
 });
+
+test("task 7: a half-read job never matches a link-only row by name", () => {
+  const linkOnly = [{ row: 30, company: "", role: "", link: "https://x.com/1", date: "" }];
+  assert.equal(findDuplicate({ company: null, title: null, url: "https://y.com/2" }, linkOnly), null);
+  assert.equal(findDuplicate({ company: "Acme", title: null, url: "" }, [{ row: 31, company: "Acme", role: "", link: "", date: "" }]), null);
+});

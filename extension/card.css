@@ -1,0 +1,111 @@
+/* The card ("Card holds the row", docs/design-stage2.md) for the page card and the toolbar popup.
+   Warm tinted shell, white inner cards, Nunito, orange only on things you can press, soft green for the row just written. */
+@font-face {
+  font-family: "Nunito";
+  src: url("fonts/nunito-latin.woff2") format("woff2");
+  font-weight: 500 800;
+  font-display: block;
+}
+
+:root {
+  --shell: #f8e6dc;
+  --ink: #2e2420;
+  --ink-2: #5a4a43;
+  --ink-3: #6b554c;
+  --muted: #7a6760;
+  --faint: #a39089;
+  --line: #eee4df;
+  --head: #fbf6f3;
+  --accent: #c2410c;
+  --accent-ink: #b83a12;
+  --accent-hover: #9a3412;
+  --dashed: #e0b9a6;
+  --green-bg: #e3f2e8;
+  --green-line: #cfe6d7;
+  --green: #1f6b43;
+  --green-ink: #17462d;
+  --red: #b42318;
+  --red-ink: #8e1c12;
+  --grid: 28px 64px minmax(0, 1fr) 62px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font: 600 13px/1.4 Nunito, "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+body.in-page { padding: 6px 14px 22px; } /* room for the shadow inside the frame */
+button, input { font: inherit; color: inherit; }
+
+.shell {
+  width: 344px; background: var(--shell); border-radius: 20px; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 14px 36px rgba(60, 30, 20, 0.28);
+}
+body.popup .shell { width: 360px; border-radius: 0; box-shadow: none; padding: 14px; }
+body.in-page .shell { animation: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes slide-in { from { transform: translateX(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body.in-page .shell { animation: none; } }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-3); position: relative; }
+.top .brand { display: flex; align-items: center; gap: 7px; }
+.top .brand img { width: 16px; height: 16px; }
+.top .tools { display: flex; gap: 2px; align-items: center; }
+.top .tabname { font-weight: 600; margin-right: 4px; }
+.icon-btn { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--ink-3); font-weight: 800; font-size: 16px; line-height: 1; cursor: pointer; }
+.icon-btn:hover { background: rgba(107, 85, 76, 0.12); }
+.icon-btn:focus-visible, .btn:focus-visible, .link:focus-visible, .menu button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.menu { position: absolute; right: 30px; top: 30px; z-index: 2; background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(60, 30, 20, 0.2); display: flex; flex-direction: column; min-width: 190px; }
+.menu button { border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--ink); cursor: pointer; }
+.menu button:hover { background: var(--head); }
+
+.panel { background: #fff; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.title { font-size: 15px; font-weight: 800; }
+.title.ok { color: var(--green); }
+.title.calm { color: var(--ink-3); }
+.title.bad { color: var(--red-ink); }
+.text { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--ink-2); margin: 0; }
+.note { font-size: 12px; font-weight: 600; color: var(--muted); }
+.note strong { color: var(--ink); }
+
+/* The sheet slice: row number, Company, Role, Applied. Only the columns the tool writes. */
+.slice { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.slice .r { display: grid; grid-template-columns: var(--grid); border-top: 1px solid var(--line); }
+.slice .r > span { padding: 5px; min-width: 0; overflow-wrap: anywhere; }
+.slice .r > span:last-child, .slice .r > span:first-child { overflow-wrap: normal; white-space: nowrap; }
+.slice .head { background: var(--head); color: var(--muted); font-weight: 700; border-top: 0; }
+.slice .above { color: var(--faint); font-weight: 600; }
+.slice .above > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slice .new { font-weight: 800; outline: 2px dashed var(--dashed); outline-offset: -3px; }
+.slice .new > span, .slice .done > span, .slice .old > span { padding: 7px 5px; line-height: 1.3; }
+.slice .new .num, .slice .old .num { color: var(--faint); }
+.slice .done { background: var(--green-bg); border-top-color: var(--green-line); color: var(--green-ink); font-weight: 800; }
+.slice .done .num { color: var(--green); }
+.slice .old { background: #f3eeeb; font-weight: 800; }
+/* Fill-in row: Company and Role inputs stacked across the two middle columns, so a long title stays readable. */
+.slice .edit { grid-template-columns: 28px minmax(0, 1fr) 62px; align-items: start; }
+.slice .edit > span { padding: 8px 5px; }
+.slice .edit > .fields { display: flex; flex-direction: column; gap: 6px; padding: 5px 3px; }
+.slice input, .slice textarea { width: 100%; min-width: 0; padding: 6px 8px; border: 2px solid var(--line); border-radius: 8px; font: 700 12.5px/1.3 Nunito, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #fff; resize: none; }
+.slice input { height: 34px; }
+.slice .need { border-color: var(--accent); }
+.slice input::placeholder, .slice textarea::placeholder { color: #8a7b74; }
+
+.from { display: flex; gap: 8px; align-items: flex-start; background: var(--head); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--ink-2); }
+.from svg { flex-shrink: 0; margin-top: 2px; }
+
+.btn { height: 44px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; padding: 0 20px; }
+.btn:hover { background: var(--accent-hover); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn.ghost { background: #fff; color: var(--accent-ink); border: 2px solid var(--accent); }
+.btn.ghost:hover { background: var(--head); }
+.btn.small { height: 40px; font-size: 14px; }
+.link { align-self: center; border: 0; background: none; padding: 2px; font-weight: 700; font-size: 12.5px; color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link:hover { color: var(--accent-hover); }
+.row-actions { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 8px; }
+.waiting { border: 1px dashed #e3b79f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 3px; }
+.waiting .c { font-size: 15px; font-weight: 800; }
+.waiting .t { font-size: 13px; font-weight: 700; color: #4d3f39; line-height: 1.35; }
+.err { display: flex; gap: 10px; align-items: flex-start; }
+.err svg { flex-shrink: 0; }
+.center { text-align: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

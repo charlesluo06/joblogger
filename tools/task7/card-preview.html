@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Task 7 test page: the real card.html/css/js with a stand-in for the worker, so every state can be looked at.
+     Serve the repo root on 127.0.0.1 (python -m http.server 8766 --bind 127.0.0.1) and open
+     /tools/task7/card-preview.html?s=<scenario>[&popup]. Nothing here talks to Google. -->
+<base href="/extension/">
+<title>Card preview</title>
+<link rel="stylesheet" href="card.css">
+<style>html { background: #e9e1dc; } body.in-page { width: 372px; }</style>
+</head>
+<body>
+<main class="shell" id="shell" aria-live="polite"></main>
+<script>
+  const s = new URLSearchParams(location.search).get("s") || "ready";
+  const setup = { sheetId: "TEST", tab: "Applications", statusWord: "Applied" };
+  const pivotal = { company: "Pivotal", title: "Internship, Software Engineering (Summer 2027)", companyStatus: "found", titleStatus: "found",
+    suggestion: {}, url: "https://jobs.lever.co/pivotal/3a80913d", memoryKey: "jobs.lever.co/pivotal|pivotal" };
+  const nvidia = { company: null, title: "NVIDIA 2027 Internships: Systems Software Engineering", companyStatus: "confirm", titleStatus: "found",
+    suggestion: { company: "NVIDIA" }, url: "https://nvidia.wd5.myworkdayjobs.com/x/job/JR2023492", memoryKey: "nvidia.wd5.myworkdayjobs.com|2100 nvidia usa" };
+  const noTitle = { company: "OCLC", title: null, companyStatus: "found", titleStatus: "missing", suggestion: {}, url: "https://oclc.wd1.myworkdayjobs.com/x", memoryKey: "k" };
+  const views = {
+    ready: { job: pivotal, source: "job-page-left" }, "ready-here": { job: pivotal, source: "this-page" }, confirm: { job: nvidia, source: "this-page" },
+    title: { job: noTitle, source: "this-page" }, duplicate: { job: pivotal, source: "this-page" }, failed: { job: pivotal, source: "this-page" },
+    changed: { job: pivotal, source: "this-page" }, "no-job": null, "no-setup": { job: pivotal, source: "this-page" }, long: { job: { ...pivotal,
+      company: "Evolv Technologies Inc.", title: "Software Engineer: Intern Opportunities for University Students, CoreAI, Redmond, WA" }, source: "this-page" },
+  };
+  const answers = {
+    tabView: () => ({ view: views[s], show: true, hidden: s === "no-job", siteKey: "jobs.lever.co/pivotal", tabUrl: "https://jobs.lever.co/pivotal/3a80913d/apply",
+      setup: s === "no-setup" ? null : setup, waitingJob: s === "failed" ? { ...pivotal, reason: "signed-out" } : null }),
+    preview: () => ({ ok: true, gid: 0, nextRow: 26, above: { row: 25, company: "Anduril", role: "Software Engineer Intern - Connected Warfare", date: "12/17/26" },
+      duplicate: s === "duplicate" ? { row: 21, date: "12/12/26", by: "link", company: "Pivotal", role: pivotal.title } : null }),
+    logJob: (m) => ({ kind: "logged", row: 26, date: "12/20/26", gid: 0, job: m.job }),
+    undo: () => (s === "changed" ? { ok: false, reason: "changed", fields: ["company"] } : { ok: true }),
+    claimCard: () => ({ ok: true }), confirmCompany: () => ({ ok: true }), hideSite: () => ({ ok: true }), unhideSite: () => ({ ok: true }),
+  };
+  window.sent = [];
+  window.chrome = {
+    runtime: { sendMessage: async (m) => { sent.push(m); await new Promise((r) => setTimeout(r, 150)); return answers[m.type]?.(m) ?? { ok: false }; }, openOptionsPage() { sent.push({ type: "openOptionsPage" }); } },
+    tabs: { query: async () => [{ id: 1 }], create: (o) => sent.push({ type: "openTab", url: o.url }) },
+    permissions: { contains: async () => s !== "no-job" },
+  };
+  if (!location.hash) history.replaceState(null, "", location.href + "#test-code");
+</script>
+<script src="card.js"></script>
+</body>
+</html>

@@ -93,6 +93,7 @@
       if (hit) return { row: hit.row, date: hit.date, by: "link" };
     }
     const c = T.normalize(job.company), t = T.normalize(job.title);
+    if (!c || !t) return null; // a half-read job (task 7 preview) never matches by name
     const hit = rows.find((r) => T.normalize(r.company) === c && T.normalize(r.role) === t);
     return hit ? { row: hit.row, date: hit.date, by: "name" } : null;
   }
@@ -297,6 +298,21 @@
   }
 
   /** Undo: only if the five cells still hold what was written; then put back exactly what was there. */
+  /**
+   * Task 7, read only: what the card's sheet slice shows before anything is written. The row above the next
+   * one, the next row number, and whether this job is already in the sheet (so the card can say so up front).
+   */
+  async function previewRow(token, setup, job) {
+    const gid = await tabGid(token, setup.sheetId, setup.tab);
+    if (!gid.ok) return gid;
+    const rows = await readRows(token, setup);
+    if (!rows.ok) return rows;
+    const above = rows.rows.filter((r) => r.row < rows.nextRow).pop() || null;
+    const dup = job && (job.url || (job.company && job.title)) ? findDuplicate(job, rows.rows) : null;
+    const dupRow = dup ? rows.rows.find((r) => r.row === dup.row) : null;
+    return { ok: true, gid: gid.gid, nextRow: rows.nextRow, above, duplicate: dup ? { ...dup, company: dupRow?.company, role: dupRow?.role } : null };
+  }
+
   async function undoLog(token, setup, logged) {
     const now = await readCells(token, setup, logged.row);
     if (!now.ok) return now;
@@ -307,7 +323,7 @@
   }
 
   const api = { FIELDS, colLetter, sheetIdFrom, guessColumns, nextRowFrom, listOptions, readHeader, loadSetup,
-    dateSerial, mmddyy, findDuplicate, cellsFor, sameCell, serial, readRows, readCells, logJob, undoLog };
+    dateSerial, mmddyy, findDuplicate, cellsFor, sameCell, serial, readRows, readCells, logJob, undoLog, previewRow };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.JobLoggerSheet = api;
 })(globalThis);

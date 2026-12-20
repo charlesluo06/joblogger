@@ -9,6 +9,7 @@ const REASONS = {
   "no-access": "This Google account can't open that sheet. Ask the owner for edit access, or use another sheet.",
   "not-found": "No sheet found at that link.",
   offline: "Can't reach Google. Check the internet connection and try again.",
+  "not-allowed": "Job Logger refused this request. Reload the extension and try again.",
   incomplete: "Pick a different column for each of the five fields and a status word first.",
 };
 
@@ -23,6 +24,9 @@ const send = (msg) => chrome.runtime.sendMessage(msg);
 // data-job-logger attribute; ?debug=0 turns it off. Never on by default.
 const debugParam = new URLSearchParams(location.search).get("debug");
 if (debugParam !== null) chrome.storage.local.set({ debug: debugParam === "1" });
+
+// Task 7: if Chrome's Site access was narrowed (on click / specific sites), the card can't appear on job pages.
+chrome.permissions.contains({ origins: ["https://*/*"] }).then((all) => { el("accessWarning").hidden = all; });
 
 function showError(reason, detail) {
   const box = el("loadError");
@@ -79,7 +83,10 @@ function render() {
       state.cols[f] = select.value === "" ? null : Number(select.value);
       load({ keepCols: true }); // re-read the next row and the column checks for the new pick
     });
-    grid.append(label, select);
+    const field = document.createElement("div");
+    field.className = "field";
+    field.append(label, select);
+    grid.append(field);
   }
 
   // Status word: the sheet's own dropdown words when there is one, else free text.
