@@ -166,7 +166,7 @@ const screens = {
       class: why === "company" || why === "both" || why === "confirm" ? "need" : null, autocomplete: "off", required: true });
     const title = h("textarea", { id: "title", rows: "2", placeholder: "Job title", "aria-label": "Job title",
       class: why === "title" || why === "both" ? "need" : null, required: true,
-      oninput: () => grow(title),
+      oninput: () => { grow(title); layout(); },
       onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); form.requestSubmit(); } } }); // one line of text: Enter saves
     title.value = job?.title ?? job?.suggestion?.title ?? "";
     const form = h("form", { class: "panel", onsubmit: (e) => { e.preventDefault(); save(company.value, title.value); } },
@@ -175,7 +175,9 @@ const screens = {
         h("div", { class: "r edit" }, h("span", { class: "num" }, rowNum()), h("span", { class: "fields" }, company, title), h("span", {}, today()))),
       why === "confirm" || why === "company" || why === "both" ? h("div", { class: "note" }, "I'll remember this company for this site, so next time it's one click.") : null,
       h("button", { class: "btn", type: "submit", disabled: state.busy }, state.busy ? "Saving…" : `Save row${rowNum() ? " " + rowNum() : ""}`));
-    queueMicrotask(() => { grow(title); const first = /** @type {HTMLInputElement} */ (why === "title" ? title : company); first.focus(); first.select(); });
+    // In the popup the form takes focus at once; on the page only after a click or keyboard grow (render), so a
+    // pill never pulls focus out of the page's own form.
+    queueMicrotask(() => { grow(title); if (inPopup) { const first = /** @type {HTMLInputElement} */ (why === "title" ? title : company); first.focus(); first.select(); } });
     return [form, state.back ? h("button", { class: "link", onclick: () => { state = { kind: "ready" }; render(); } }, "Cancel") : null];
   },
 
@@ -224,54 +226,163 @@ function siteAccessNote() {
     h("p", { class: "text" }, "Chrome lets Job Logger read only some sites, so the card may not appear. In the extension's details, set Site access to \"On all sites\".")) : null;
 }
 
-function render() {
-  const pill = collapsed && !inPopup && pillText();
-  shell.classList.toggle("pill", !!pill);
-  if (pill) {
-    shell.replaceChildren(h("button", { class: "pill-btn", "aria-label": `Job Logger: ${pill}. Show the card`, onclick: () => expand() },
-      h("img", { src: "icons/icon-32.png", alt: "" }), h("span", {}, pill)));
-    return;
-  }
-  const body = (screens[state.kind] || screens.loading)();
-  shell.replaceChildren(topBar(), ...body.filter(Boolean));
-  if (!collapsed && settled() && !hovering && !collapseTimer) maybeCollapse(4000); // give time to read first
-}
+// ---------- pill first, grow on hover (docs/card-pill-design.md, decision B26) ----------
+// On the page the card is a small pill ("Log · Palantir"). Resting the pointer on it for GROW_REST ms, clicking it
+// or tabbing to it grows it into the full card with a morph; it shrinks SHRINK_GRACE ms after the pointer leaves,
+// never while you type in it, while the menu is open or while a log or Undo runs. The toolbar popup is always full.
+// The shell's width and height are set in px and CSS animates them; the two faces (pill, full card) sit on top of
+// each other inside it and cross-fade. The page frame is made big before growing and small after shrinking.
 
-// ---------- shrinking to a pill (task 7, after Charles's test: the full card was in the way) ----------
-// Once there's nothing left to do (logged and the Undo time is over, already logged, undone), the card
-// shrinks to a small pill as soon as the pointer leaves it. Hovering, clicking or tabbing to it grows it back.
-// Before logging, the card stays full size: it is asking for a click.
+const GROW_REST = 150, SHRINK_GRACE = 400, MORPH_MS = 220;
+const FULL_W = 344, PILL_H = 40;
+const PAD_X = 28, PAD_Y = 28; // body padding around the shell (room for its shadow), see card.css
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-let collapsed = false;
+let big = inPopup;
 let hovering = false;
-/** @type {any} */ let collapseTimer = null;
+let wantFocus = false; // after a click or keyboard grow, move focus into the full card
+let shown = false;     // nothing shows while the page is still read (Q8)
+/** @type {any} */ let growTimer = null;
+/** @type {any} */ let shrinkTimer = null;
+/** @type {any} */ let sizeTimer = null;
+/** @type {any} */ let morphTimer = null;
+let frameNow = { w: 0, h: 0 };
 
-function pillText() {
-  if (state.kind === "logged") return `Logged · row ${state.row}`;
-  if (state.kind === "duplicate") return `Already in row ${state.row}`;
-  if (state.kind === "undone") return "Undone";
-  return null;
-}
-/** Is the card done, so it may shrink? */
-const settled = () => !!pillText() && !(state.kind === "logged" && state.secondsLeft > 0) && !state.busy && !menuOpen;
+const pillFace = h("div", { class: "face pill-face" });
+const fullFace = h("div", { class: "face full-face" });
+shell.append(pillFace, fullFace);
 
-function maybeCollapse(delay = 900) {
-  clearTimeout(collapseTimer);
-  collapseTimer = null;
-  if (inPopup || collapsed || hovering || !settled()) return;
-  collapseTimer = setTimeout(() => {
-    collapseTimer = null;
-    if (hovering || !settled()) return;
-    collapsed = true;
-    render();
-  }, delay);
+const cut = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const logoImg = () => h("img", { src: "icons/icon-32.png", alt: "" });
+const checkIcon = () => {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "18"); svg.setAttribute("height", "18"); svg.setAttribute("viewBox", "0 0 18 18"); svg.setAttribute("aria-hidden", "true");
+  const c = document.createElementNS(ns, "circle"); c.setAttribute("cx", "9"); c.setAttribute("cy", "9"); c.setAttribute("r", "9"); c.setAttribute("fill", "#1F6B43");
+  const p = document.createElementNS(ns, "path"); p.setAttribute("d", "M5 9.3l2.6 2.5L13 6.4"); p.setAttribute("stroke", "#fff"); p.setAttribute("stroke-width", "2");
+  p.setAttribute("fill", "none"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
+  svg.append(c, p);
+  return svg;
+};
+
+/** The pill for the current state, or null when this state has no pill. Page text goes in as text only. */
+function pill() {
+  const s = state;
+  const co = cut(String(job?.company || job?.suggestion?.company || ""));
+  const words = (verb, rest) => [h("span", { class: "verb" }, verb), rest ? h("span", { class: "sep" }, "·") : null, rest ? h("span", { class: "co" }, rest) : null];
+  const btn = (cls, label, ...kids) => h("button", { class: `pill-btn ${cls}`, "aria-label": `Job Logger: ${label}. Show the card`,
+    "aria-expanded": "false", onclick: () => growCard(true) }, ...kids);
+  const dot = (color) => h("span", { class: `dot-logo ${color}` }, logoImg());
+  const withAction = (main, text, cls, onclick) => [main, h("button", { class: `pill-act ${cls}`, onclick: (e) => { e.stopPropagation(); onclick(); } }, text)];
+
+  if (s.busy) return [btn("", "working", logoImg(), ...words(s.kind === "logged" ? "Undoing…" : "Saving…"))];
+  switch (s.kind) {
+    case "ready": return [btn("", `Log ${job?.company ?? ""}`, logoImg(), ...words("Log", co))];
+    case "edit": {
+      if (s.why === "user") return [btn("", `Edit ${job?.company ?? ""}`, logoImg(), ...words("Edit", co))];
+      const verb = { title: "Add title", company: "Add company", both: "Add company and title", confirm: "Check company" }[s.why];
+      const rest = s.why === "title" || s.why === "confirm" ? co : "";
+      return [btn("needs", `${verb}${rest ? ` for ${rest}` : ""}`, dot("amber"), ...words(verb, rest))];
+    }
+    case "logged":
+      if (s.secondsLeft > 0) {
+        return withAction(btn("done", "logged", checkIcon(), ...words("Logged")), `Undo ${s.secondsLeft}s`, "", undo);
+      }
+      return [btn("done", `logged in row ${s.row}`, checkIcon(), ...words("Logged", `row ${s.row}`))];
+    case "duplicate": return [btn("calm", `already in row ${s.row}`, logoImg(), ...words(`Already in row ${s.row}`))];
+    case "undone": return [btn("calm", "undone", logoImg(), ...words("Undone"))];
+    case "undo-refused": return [btn("calm", `row ${s.row} left as it is`, logoImg(), ...words(`Row ${s.row} left as is`))];
+    case "failed": {
+      const setupFix = (REASONS[s.reason] || REASONS.other)[1] === "Open setup";
+      return withAction(btn("bad", "not saved", dot("red"), ...words("Not saved")), setupFix ? "Setup" : "Retry", "red",
+        setupFix ? openSetup : () => logNow(s.job));
+    }
+    case "no-setup": return [btn("", "set up first", logoImg(), ...words("Set up Job Logger"))];
+    default: return null;
+  }
 }
-function expand() {
-  clearTimeout(collapseTimer);
-  collapseTimer = null;
-  if (!collapsed) return;
-  collapsed = false;
+
+function render() {
+  const body = (screens[state.kind] || screens.loading)();
+  fullFace.replaceChildren(topBar(), ...body.filter(Boolean));
+  if (inPopup) return;
+  if (state.kind === "loading") return; // the frame stays 0 px tall until there's a job to show
+  const p = pill();
+  if (!p) big = true; // e.g. "blocked": full card only
+  pillFace.replaceChildren(...(p || []));
+  if (!shown) {
+    shown = true;
+    shell.classList.add("shown", "enter", "instant");
+    requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.remove("instant")));
+  }
+  shell.classList.toggle("big", big);
+  shell.classList.toggle("small", !big);
+  // The hidden face can't be focused, clicked or read out.
+  fullFace.inert = !big;
+  pillFace.inert = big;
+  layout();
+  if (big && wantFocus) {
+    wantFocus = false;
+    focusInside();
+  }
+}
+
+/** Size the shell (CSS animates it) and the page frame: grow the frame first, shrink it after the morph. */
+function layout() {
+  if (inPopup || !shown) return;
+  const w = big ? FULL_W : Math.ceil(pillFace.getBoundingClientRect().width) || 120;
+  const ht = big ? Math.ceil(fullFace.getBoundingClientRect().height) : PILL_H;
+  const target = { w: w + PAD_X, h: ht + PAD_Y };
+  const now = { w: Math.max(frameNow.w, target.w), h: Math.max(frameNow.h, target.h) };
+  clearTimeout(sizeTimer);
+  postSize(now);
+  const ms = reducedMotion.matches ? 0 : MORPH_MS;
+  if (now.w !== target.w || now.h !== target.h) sizeTimer = setTimeout(() => postSize(target), ms + 40);
+  const cur = shell.style.width;
+  if (cur !== `${w}px` || shell.style.height !== `${ht}px`) {
+    // While the shape changes, clip the faces to it; once it settles, the menu may hang outside.
+    shell.classList.add("morphing");
+    clearTimeout(morphTimer);
+    morphTimer = setTimeout(() => shell.classList.remove("morphing"), ms + 20);
+  }
+  // Set the new size on the next frame, so the page has made the frame big before the card grows into it.
+  requestAnimationFrame(() => { shell.style.width = `${w}px`; shell.style.height = `${ht}px`; });
+}
+function postSize(s) {
+  frameNow = s;
+  toPage({ type: "size", height: s.h, width: s.w });
+}
+
+function growCard(byUser) {
+  clearTimeout(growTimer);
+  clearTimeout(shrinkTimer);
+  if (big) return;
+  big = true;
+  wantFocus = !!byUser;
   render();
+}
+function shrinkCard() {
+  clearTimeout(growTimer);
+  clearTimeout(shrinkTimer);
+  if (!big || inPopup || !pill()) return;
+  big = false;
+  menuOpen = false;
+  if (fullFace.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
+  render();
+}
+const typing = () => document.hasFocus() && !!document.activeElement?.matches?.("input, textarea");
+const mustStayBig = () => !!state.busy || menuOpen || typing() || !pill();
+/** Shrink a little after the pointer has gone, unless it comes back or the card is in use. */
+function scheduleShrink() {
+  clearTimeout(shrinkTimer);
+  if (inPopup || !big || hovering || mustStayBig()) return;
+  shrinkTimer = setTimeout(() => { if (!hovering && !mustStayBig()) shrinkCard(); }, SHRINK_GRACE);
+}
+/** After a click or keyboard grow: the field to fill in, else the main button. */
+function focusInside() {
+  const el = /** @type {HTMLElement|null} */ (fullFace.querySelector(".need") || fullFace.querySelector(".btn") || fullFace.querySelector("button"));
+  el?.focus();
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.select();
 }
 
 // ---------- actions ----------
@@ -297,6 +408,7 @@ function needsOf(j) {
 
 function edit(why) {
   state = { kind: "edit", why, back: why === "user" };
+  wantFocus = true;
   render();
 }
 
@@ -313,17 +425,18 @@ async function logNow(j) {
       state.secondsLeft -= 1;
       if (state.secondsLeft <= 0) clearInterval(undoTimer);
       render();
-      maybeCollapse();
     }, 1000);
   } else if (r.kind === "duplicate") {
     const d = preview?.duplicate;
     state = { kind: "duplicate", row: r.row, date: r.date, by: r.by, company: d?.row === r.row ? d.company : j.company, role: d?.row === r.row ? d.role : j.title };
   } else if (r.kind === "needs-input") {
     state = { kind: "edit", why: r.missing.length === 2 ? "both" : r.missing[0] };
+    wantFocus = big;
   } else {
     state = { kind: "failed", reason: r.reason || "other", job: j };
   }
   render();
+  scheduleShrink(); // the pointer may have left while it was saving (Q5: Undo then lives in the pill)
 }
 
 /**
@@ -361,6 +474,7 @@ async function undo() {
   else if (r.reason === "changed") state = { kind: "undo-refused", row: state.row, fields: r.fields || [] };
   else state = { ...state, busy: false, secondsLeft: 0, undoError: `Couldn't undo: ${(REASONS[r.reason] || REASONS.other)[0]}` };
   render();
+  scheduleShrink();
 }
 
 async function flipSide() {
@@ -395,6 +509,7 @@ async function refresh(force = false) {
   jobKey = key;
   job = next;
   preview = null;
+  if (!inPopup && !hovering) big = false; // a new job on the page starts as a pill again
   const waiting = info.waitingJob;
   if (waiting && (inPopup || (job && waiting.url === job.url))) {
     state = { kind: "failed", reason: waiting.reason || "other", job: waiting };
@@ -415,19 +530,35 @@ if (!inPopup) {
   // The page script asks for a refresh when the tab's job may have changed. The message carries nothing:
   // the card always asks the worker, so a page can't feed it a job.
   addEventListener("message", (e) => { if (e.data?.jobLogger === "refresh") refresh(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") closeCard(); });
-  // Report the card's size so the frame on the page is never bigger than what you see (a pill leaves the page clickable).
-  new ResizeObserver(() => {
-    const r = document.documentElement.getBoundingClientRect();
-    const pad = 28; // body side padding for the shadow
-    toPage({ type: "size", height: Math.ceil(r.height), width: Math.ceil(shell.getBoundingClientRect().width) + pad });
-  }).observe(shell);
-  shell.addEventListener("mouseenter", () => { hovering = true; expand(); });
-  shell.addEventListener("mouseleave", () => { hovering = false; maybeCollapse(); });
-  shell.addEventListener("focusin", () => expand());
+  // Escape shrinks the full card back to the pill; on the pill it closes the card (logs nothing).
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (big && pill()) { menuOpen = false; shrinkCard(); } else closeCard();
+  });
+  // Content that changes size on its own (fonts loading, a long title wrapping) re-sizes the card and frame.
+  new ResizeObserver(() => layout()).observe(fullFace);
+  new ResizeObserver(() => { if (!big) layout(); }).observe(pillFace);
+  // Q2: rest GROW_REST ms on the pill to grow it; leave for SHRINK_GRACE ms to shrink it.
+  shell.addEventListener("mouseenter", () => {
+    hovering = true;
+    clearTimeout(shrinkTimer);
+    if (!big) growTimer = setTimeout(() => growCard(false), GROW_REST);
+  });
+  shell.addEventListener("mouseleave", () => {
+    hovering = false;
+    clearTimeout(growTimer);
+    scheduleShrink();
+  });
+  // Tabbing to the pill grows it (a mouse click grows it through the button's own click).
+  pillFace.addEventListener("focusin", (e) => {
+    if (/** @type {Element} */ (e.target).matches?.(".pill-btn:focus-visible")) growCard(true);
+  });
+  // Focus leaving a field (or the page taking focus back) may let it shrink.
+  shell.addEventListener("focusout", () => setTimeout(scheduleShrink));
+  addEventListener("blur", () => scheduleShrink());
 }
 document.addEventListener("click", (e) => {
-  if (menuOpen && !(/** @type {Element} */ (e.target)).closest?.(".menu, [aria-label=More]")) { menuOpen = false; render(); }
+  if (menuOpen && !(/** @type {Element} */ (e.target)).closest?.(".menu, [aria-label=More]")) { menuOpen = false; render(); scheduleShrink(); }
 });
 
 (async () => {

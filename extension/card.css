@@ -35,17 +35,42 @@ body { font: 600 13px/1.4 Nunito, "Segoe UI", system-ui, sans-serif; color: var(
 body.in-page { padding: 6px 14px 22px; } /* room for the shadow inside the frame */
 button, input { font: inherit; color: inherit; }
 
-.shell {
-  width: 344px; background: var(--shell); border-radius: 20px; padding: 12px;
-  display: flex; flex-direction: column; gap: 10px;
-  box-shadow: 0 14px 36px rgba(60, 30, 20, 0.28);
-}
+.shell { background: var(--shell); border-radius: 20px; box-shadow: 0 14px 36px rgba(60, 30, 20, 0.28); }
+.full-face { display: flex; flex-direction: column; gap: 10px; }
 body.popup .shell { width: 360px; border-radius: 0; box-shadow: none; padding: 14px; }
-body.in-page .shell { animation: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-body.in-page.right .shell { animation-name: slide-in-right; }
-@keyframes slide-in { from { transform: translateX(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes slide-in-right { from { transform: translateX(18px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { body.in-page .shell { animation: none; } }
+body.popup .pill-face { display: none; }
+
+/*
+ * On the page: pill first, grows on hover (docs/card-pill-design.md). card.js sets the shell's width and height
+ * in px; they animate. Both faces sit at the shell's top corner (the side the card is on) and cross-fade:
+ * growing, the box stretches first and the card's content fades in near the end; shrinking is quicker.
+ */
+body.in-page .shell {
+  position: relative; width: 120px; height: 40px; visibility: hidden; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(60, 30, 20, 0.22);
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), height 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease;
+}
+body.in-page .shell.shown { visibility: visible; }
+body.in-page .shell.big { box-shadow: 0 14px 36px rgba(60, 30, 20, 0.28); }
+body.in-page .shell.small { transition-duration: 160ms; transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+body.in-page .shell.big:not(.morphing) { overflow: visible; } /* the ⋯ menu may hang below a short card */
+body.in-page.right .shell { margin-left: auto; }
+body.in-page .face { position: absolute; top: 0; left: 0; }
+body.in-page.right .face { left: auto; right: 0; }
+body.in-page .full-face { width: 344px; padding: 12px; opacity: 0; transition: opacity 90ms ease; }
+body.in-page .shell.big .full-face { opacity: 1; transition: opacity 150ms ease 100ms; }
+body.in-page .pill-face { opacity: 1; transition: opacity 140ms ease 60ms; }
+body.in-page .shell.big .pill-face { opacity: 0; transition: opacity 80ms ease; }
+/* First appearance (once the job is found): slide in from the side, no size animation. */
+body.in-page .shell.enter { animation: slide-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+body.in-page.right .shell.enter { animation-name: slide-in-right; }
+body.in-page .shell.instant, body.in-page .shell.instant .face { transition: none; }
+@keyframes slide-in { from { transform: translateX(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-in-right { from { transform: translateX(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  body.in-page .shell, body.in-page .shell .face { transition: none; }
+  body.in-page .shell.enter { animation: none; }
+}
 
 .top { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-3); position: relative; }
 .top .brand { display: flex; align-items: center; gap: 7px; }
@@ -112,9 +137,29 @@ body.in-page.right .shell { animation-name: slide-in-right; }
 .center { text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* The pill: what's left of the card once it's done (hover or click grows it back). */
-.shell.pill { width: max-content; padding: 0; border-radius: 999px; background: var(--shell); animation: none; }
-.pill-btn { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 10px; border: 0; border-radius: 999px;
-  background: transparent; font-weight: 800; font-size: 13px; color: var(--green); cursor: pointer; white-space: nowrap; }
-.pill-btn img { width: 20px; height: 20px; }
-.pill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The pill: logo + "Log · Company" (or what's needed, or how it went). Hover, click or Tab grows it. */
+.pill-face { display: flex; align-items: center; height: 40px; white-space: nowrap; }
+.pill-btn { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 10px; border: 0; border-radius: 999px;
+  background: transparent; font-weight: 800; font-size: 13px; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.pill-btn img { width: 20px; height: 20px; display: block; }
+.pill-btn svg { display: block; }
+.pill-btn:focus-visible, .pill-act:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pill-btn .verb { color: var(--accent-ink); }
+.pill-btn .sep { color: var(--faint); margin: 0 -1px; }
+.pill-btn .co { color: var(--ink); }
+.pill-btn.needs .verb { color: #92400e; }
+.pill-btn.done .verb, .pill-btn.done .co { color: var(--green); }
+.pill-btn.calm .verb, .pill-btn.calm .co { color: var(--ink-3); }
+.pill-btn.bad .verb { color: var(--red-ink); }
+/* A pill with its own action (Undo, Retry): the action is a separate button, so it can't be hit by accident. */
+.pill-face .pill-btn:has(+ .pill-act) { padding-right: 8px; }
+.pill-act { height: 28px; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff;
+  font-weight: 800; font-size: 12.5px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill-act:hover { background: var(--accent-hover); }
+.pill-act.red { background: var(--red); }
+.pill-act.red:hover { background: var(--red-ink); }
+/* The logo with a status dot: amber = needs you, red = not saved. */
+.dot-logo { position: relative; width: 20px; height: 20px; flex: none; }
+.dot-logo::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--shell); }
+.dot-logo.amber::after { background: #d97706; }
+.dot-logo.red::after { background: var(--red); }
