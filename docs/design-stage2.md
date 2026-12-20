@@ -1,0 +1,27 @@
+# Stage 2: popup design (approved)
+
+Approved by Charles on 2026-12-19. Canvas: https://claude.ai/artifact/1236QS4kti7pNpqQN8on7x (private to Charles).
+
+## How we got here
+
+- Round 1: four directions (A Punch card, B Row landing, C Friendly app, D The usual), each in three states at 360 px popup width.
+- Round 2: Charles asked for a mix of B and C; three layouts in C's look around B's sheet slice.
+- Round 3: Charles picked variant 1, "Card holds the row"; the remaining states and the setup page were added. Filler text is to be trimmed later.
+
+## Chosen direction: Card holds the row
+
+Look: warm tinted popup background, white rounded cards, Nunito (rounded sans), one orange (#C2410C) used only for things you can press, a soft green highlight for the row just written. A small slice of the sheet (row number, Company, Role, Applied) shows exactly what was written.
+
+## What each screen must show
+
+1. **Just logged:** "Logged" line, the sheet slice with the new row highlighted (row number, company, full title, date), status and link saved, Undo with a countdown, Open my sheet.
+2. **Title missing (fill-in):** why it's missing, the new row with the title cell as an input, Save row N. Nothing is written until saved.
+3. **Already logged:** the existing row and its date, "nothing new was added", a button to open that row.
+4. **Logged from the form page:** like 1, plus a note that the job came from the job page seen earlier in the tab.
+5. **Unknown site:** the log still happens; a second card asks whether to add the site (Add site / Not now) and says Chrome will ask permission for that one site.
+6. **Sheet not reachable:** "Not saved yet", plain reason (for example sign-in expired), the waiting job, one button (Sign in again); the job stays until saved.
+7. **Setup page (browser tab, once):** Google account (sheets only, no email), sheet link and tab, a column for each of the five fields plus the status word, a preview of the next row, the job-site list, Save setup. Dates are MM/DD/YY.
+
+## Open for later
+
+- Trim filler text in the popup copy (Charles).
