@@ -75,8 +75,9 @@
       f.src = `${chrome.runtime.getURL("card.html")}#${code.nonce}`;
       f.title = "Job Logger";
       f.setAttribute("allowtransparency", "true");
-      f.style.cssText = "all:initial;position:fixed;top:4px;right:4px;width:372px;height:0;border:0;z-index:2147483647;" +
+      f.style.cssText = "all:initial;position:fixed;top:4px;width:372px;height:0;border:0;z-index:2147483647;" +
         "background:transparent;color-scheme:normal;display:block;visibility:visible;opacity:1;transform:none;";
+      await placeCard(f);
       document.documentElement.append(f);
       this.frame = f;
     },
@@ -86,6 +87,19 @@
     },
   };
   const CARD_ORIGIN = new URL(chrome.runtime.getURL("")).origin;
+
+  /**
+   * Which side the card sits on. Left by default: autofill extensions like Simplify dock their panel on the
+   * right on the same top layer, and whichever is added last covers the other. The card's menu flips it.
+   */
+  async function placeCard(f) {
+    const { cardSide = "left" } = await chrome.storage.local.get("cardSide");
+    f.style.left = cardSide === "left" ? "4px" : "auto";
+    f.style.right = cardSide === "left" ? "auto" : "4px";
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.cardSide && card.frame) placeCard(card.frame);
+  });
 
   // Only our own frame may size or close the card: a page can't fake event.source.
   addEventListener("message", (e) => {

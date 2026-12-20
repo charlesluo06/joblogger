@@ -20,6 +20,8 @@ let jobKey = "";
 /** @type {any} */ let preview = null;   // {nextRow, above, gid, duplicate} or null
 /** @type {any} */ let state = { kind: "loading" };
 let menuOpen = false;
+/** Which side of the page the card sits on (reader.js places the frame; this only picks the slide direction). */
+let side = "left";
 /** @type {any} */ let undoTimer = null;
 const UNDO_SECONDS = 10;
 
@@ -75,6 +77,7 @@ function topBar() {
     h("button", { class: "icon-btn", "aria-label": "More", "aria-expanded": String(menuOpen), onclick: () => { menuOpen = !menuOpen; render(); } }, "⋯"),
     inPopup ? null : h("button", { class: "icon-btn", "aria-label": "Close (logs nothing)", onclick: closeCard }, "×"));
   const menu = menuOpen ? h("div", { class: "menu", role: "menu" },
+    !inPopup ? h("button", { role: "menuitem", onclick: flipSide }, side === "left" ? "Move card to the right" : "Move card to the left") : null,
     !inPopup && info?.siteKey ? h("button", { role: "menuitem", onclick: hideSite }, "Don't show on this site") : null,
     inPopup && info?.hidden ? h("button", { role: "menuitem", onclick: unhideSite }, "Show the card on this site again") : null,
     h("button", { role: "menuitem", onclick: openSetup }, "Open setup")) : null;
@@ -299,6 +302,14 @@ async function undo() {
   render();
 }
 
+async function flipSide() {
+  menuOpen = false;
+  side = side === "left" ? "right" : "left";
+  document.body.classList.toggle("right", side === "right");
+  await chrome.storage.local.set({ cardSide: side });
+  render();
+}
+
 async function hideSite() {
   menuOpen = false;
   await send({ type: "hideSite", siteKey: info?.siteKey });
@@ -350,6 +361,10 @@ document.addEventListener("click", (e) => {
 });
 
 (async () => {
+  if (!inPopup) {
+    side = (await chrome.storage.local.get("cardSide")).cardSide || "left";
+    document.body.classList.toggle("right", side === "right");
+  }
   render();
   if (inPopup) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

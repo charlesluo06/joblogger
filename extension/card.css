@@ -42,7 +42,9 @@ button, input { font: inherit; color: inherit; }
 }
 body.popup .shell { width: 360px; border-radius: 0; box-shadow: none; padding: 14px; }
 body.in-page .shell { animation: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes slide-in { from { transform: translateX(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+body.in-page.right .shell { animation-name: slide-in-right; }
+@keyframes slide-in { from { transform: translateX(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-in-right { from { transform: translateX(18px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { body.in-page .shell { animation: none; } }
 
 .top { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-3); position: relative; }

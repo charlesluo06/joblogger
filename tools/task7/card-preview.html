@@ -40,6 +40,7 @@
     runtime: { sendMessage: async (m) => { sent.push(m); await new Promise((r) => setTimeout(r, 150)); return answers[m.type]?.(m) ?? { ok: false }; }, openOptionsPage() { sent.push({ type: "openOptionsPage" }); } },
     tabs: { query: async () => [{ id: 1 }], create: (o) => sent.push({ type: "openTab", url: o.url }) },
     permissions: { contains: async () => s !== "no-job" },
+    storage: { local: { get: async () => ({}), set: async (o) => sent.push({ type: "storageSet", ...o }) } },
   };
   if (!location.hash) history.replaceState(null, "", location.href + "#test-code");
 </script>

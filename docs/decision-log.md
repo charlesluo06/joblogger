@@ -759,6 +759,7 @@ Entries B13–B17 came from task 2.
 
 - **Messages from the page carry nothing.** The card always asks the worker for the job itself, so a page can't feed it one.
 - **× hides the card for that job,** until the tab shows a different job.
+- **The card sits top-left, not top-right (changed after Charles's test).** Simplify docks its panel on the right, on the same top layer, and whichever is added last covers the other, so our card was hidden until Simplify was closed. Most autofill extensions dock on the right. The card's ⋯ menu has "Move card to the right/left", saved in Chrome storage.
 
 **Evidence.**
 - **Gate check** (`tools/task7/gate-check.js`, the worker run in Node): page script logging is refused; an unclaimed card is refused; a second claim of the same code is refused; the claimed card is allowed; the setup tab is allowed.
