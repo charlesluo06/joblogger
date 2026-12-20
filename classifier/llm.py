@@ -48,11 +48,13 @@ MAX_ANSWER_TOKENS = 150  # a valid answer is ~30 tokens; the cap stops a model s
 TIMEOUT_SECONDS = 60
 
 
-def _ask(model: str, user_text: str, temperature: float) -> tuple[str, dict]:
+def _ask(model: str, user_text: str, temperature: float,
+         system: str = SYSTEM_PROMPT, schema: dict = SCHEMA) -> tuple[str, dict]:
+    """One Ollama call. system and schema default to the classifier's; the extractor passes its own."""
     body = json.dumps({
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_text}],
-        "format": SCHEMA,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user_text}],
+        "format": schema,
         "think": False,
         "stream": False,
         "keep_alive": "10m",
