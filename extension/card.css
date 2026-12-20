@@ -111,3 +111,10 @@ body.in-page.right .shell { animation-name: slide-in-right; }
 .err svg { flex-shrink: 0; }
 .center { text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The pill: what's left of the card once it's done (hover or click grows it back). */
+.shell.pill { width: max-content; padding: 0; border-radius: 999px; background: var(--shell); animation: none; }
+.pill-btn { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 10px; border: 0; border-radius: 999px;
+  background: transparent; font-weight: 800; font-size: 13px; color: var(--green); cursor: pointer; white-space: nowrap; }
+.pill-btn img { width: 20px; height: 20px; }
+.pill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

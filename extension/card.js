@@ -225,8 +225,53 @@ function siteAccessNote() {
 }
 
 function render() {
+  const pill = collapsed && !inPopup && pillText();
+  shell.classList.toggle("pill", !!pill);
+  if (pill) {
+    shell.replaceChildren(h("button", { class: "pill-btn", "aria-label": `Job Logger: ${pill}. Show the card`, onclick: () => expand() },
+      h("img", { src: "icons/icon-32.png", alt: "" }), h("span", {}, pill)));
+    return;
+  }
   const body = (screens[state.kind] || screens.loading)();
   shell.replaceChildren(topBar(), ...body.filter(Boolean));
+  if (!collapsed && settled() && !hovering && !collapseTimer) maybeCollapse(4000); // give time to read first
+}
+
+// ---------- shrinking to a pill (task 7, after Charles's test: the full card was in the way) ----------
+// Once there's nothing left to do (logged and the Undo time is over, already logged, undone), the card
+// shrinks to a small pill as soon as the pointer leaves it. Hovering, clicking or tabbing to it grows it back.
+// Before logging, the card stays full size: it is asking for a click.
+
+let collapsed = false;
+let hovering = false;
+/** @type {any} */ let collapseTimer = null;
+
+function pillText() {
+  if (state.kind === "logged") return `Logged · row ${state.row}`;
+  if (state.kind === "duplicate") return `Already in row ${state.row}`;
+  if (state.kind === "undone") return "Undone";
+  return null;
+}
+/** Is the card done, so it may shrink? */
+const settled = () => !!pillText() && !(state.kind === "logged" && state.secondsLeft > 0) && !state.busy && !menuOpen;
+
+function maybeCollapse(delay = 900) {
+  clearTimeout(collapseTimer);
+  collapseTimer = null;
+  if (inPopup || collapsed || hovering || !settled()) return;
+  collapseTimer = setTimeout(() => {
+    collapseTimer = null;
+    if (hovering || !settled()) return;
+    collapsed = true;
+    render();
+  }, delay);
+}
+function expand() {
+  clearTimeout(collapseTimer);
+  collapseTimer = null;
+  if (!collapsed) return;
+  collapsed = false;
+  render();
 }
 
 // ---------- actions ----------
@@ -268,6 +313,7 @@ async function logNow(j) {
       state.secondsLeft -= 1;
       if (state.secondsLeft <= 0) clearInterval(undoTimer);
       render();
+      maybeCollapse();
     }, 1000);
   } else if (r.kind === "duplicate") {
     const d = preview?.duplicate;
@@ -355,7 +401,15 @@ if (!inPopup) {
   // the card always asks the worker, so a page can't feed it a job.
   addEventListener("message", (e) => { if (e.data?.jobLogger === "refresh") refresh(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") closeCard(); });
-  new ResizeObserver(() => toPage({ type: "height", height: Math.ceil(document.documentElement.getBoundingClientRect().height) })).observe(document.body);
+  // Report the card's size so the frame on the page is never bigger than what you see (a pill leaves the page clickable).
+  new ResizeObserver(() => {
+    const r = document.documentElement.getBoundingClientRect();
+    const pad = 28; // body side padding for the shadow
+    toPage({ type: "size", height: Math.ceil(r.height), width: Math.ceil(shell.getBoundingClientRect().width) + pad });
+  }).observe(shell);
+  shell.addEventListener("mouseenter", () => { hovering = true; expand(); });
+  shell.addEventListener("mouseleave", () => { hovering = false; maybeCollapse(); });
+  shell.addEventListener("focusin", () => expand());
 }
 document.addEventListener("click", (e) => {
   if (menuOpen && !(/** @type {Element} */ (e.target)).closest?.(".menu, [aria-label=More]")) { menuOpen = false; render(); }

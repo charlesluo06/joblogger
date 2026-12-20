@@ -116,7 +116,10 @@
   // Only our own frame may size or close the card: a page can't fake event.source.
   addEventListener("message", (e) => {
     if (!card.frame || e.source !== card.frame.contentWindow || e.origin !== CARD_ORIGIN) return;
-    if (e.data?.jobLogger === "height") card.frame.style.height = `${Math.min(Number(e.data.height) || 0, innerHeight - 8)}px`;
+    if (e.data?.jobLogger === "size") {
+      card.frame.style.height = `${Math.min(Number(e.data.height) || 0, innerHeight - 8)}px`;
+      card.frame.style.width = `${Math.min(Math.max(Number(e.data.width) || 372, 60), 372)}px`;
+    }
     if (e.data?.jobLogger === "side") {
       cardSide = e.data.side === "right" ? "right" : "left";
       placeCard(card.frame);
