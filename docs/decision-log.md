@@ -48,6 +48,8 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B15 | Three wrong reads found | Refuse them: company must be shown on the page, and stricter splits |
 | B16 | Getting Tesla and Amazon to one click | Title from tab title = heading; confirm-once memory on every site |
 | B17 | Card on forms only, or postings too | Both |
+| **Task 3: skeleton and sign-in** | | |
+| B18 | Keeping the extension's ID fixed | Our own key pair, public half in the manifest |
 
 ---
 
@@ -565,6 +567,31 @@ Each model gave one invalid answer. Charles predicted the 8B would be slower, an
 **Choice.** Both. The card also shows on a form page with no job signal of its own, such as Oracle's apply steps, when the tab already holds a remembered job.
 
 **Reason.** Forms alone would miss a quarter of jobs. The cost is that the card can appear while Charles is only reading a posting. One × closes it, and nothing is written without a click.
+
+---
+
+## Task 3: skeleton and sign-in (2026-12-19)
+
+### B18. Keeping the extension's ID fixed
+
+**Question.** Chrome's sign-in client is tied to one extension ID. How do we keep the ID the same?
+
+**Options.**
+- **Make our own key pair once; put the public half in the manifest's `key` (chosen).**
+- Publish to the Chrome Web Store, which assigns the ID. That needs a $5 developer account and a review.
+- Leave the ID to Chrome. An unpacked extension's ID depends on its folder path, so moving the folder breaks sign-in.
+
+**Choice and reason.** Our own key. `tools/make_extension_key.js` writes the private half to `~/.emailtracker/extension-key.pem`, outside the repo. It refuses to overwrite an existing key, and it prints the ID: Chrome's ID is the first 16 bytes of the SHA-256 of the public key, with each hex digit written as a letter from a to p.
+
+**Evidence (measured).**
+- The ID Chrome showed, `joinhnpkieinmjhjjafphoehkchaccec`, matched the one the script computed.
+- `getAuthToken` signed in. Google showed its "unverified app" warning once.
+- The sign-in still worked after a full Chrome restart, with no new prompt.
+
+**Install warning, compared with the permissions table (measured).**
+- The Details page shows one line: "Allow this extension to read and change all your data on websites you visit: On all sites".
+- `identity`, `storage` and `scripting` add no lines of their own.
+- That dropdown is Charles's to change. If he sets it to "On click" or "On specific sites", the card can't appear by itself. Task 7 has to detect that and say so, instead of failing silently.
 
 ---
 

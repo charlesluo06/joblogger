@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Job Logger",
+  "version": "0.1.0",
+  "description": "Logs the job you're applying to into your own Google Sheet in one click.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiRXfXZCeLdGKOgBrdw78tOStYz3qTgNnQGK5CLlcCKAgpq6f38Dsx99qUi/XMTMxJc+DAkia7LuHjh6/u/9t63w14RK0p7V2ZMY1pEmx+553zov7KcR/JqRyPGd53bpuubj/a4m8JC1Cd2E/v+u2+A8eukkPaCRdN3hIXX9FrJ8hGdKA4RRUOSxKV4dpTgwHGifLwXVWY+pIypd/WJRaey6kpJiDCjGhbb3svmm4R2YubmoDz8jMQ5NAcsGDlbqWeEwMif2qkQnzmCrfyMUu7yXbNlTB6ctuE3nrlwRJB70xO6AW2Vjn0BjDFDTkhY6Kj7DREckUjyOZ8cFwRChZiQIDAQAB",
+  "permissions": ["identity", "storage", "scripting"],
+  "host_permissions": ["https://*/*"],
+  "oauth2": {
+    "client_id": "967521886392-3etg8h155b1mkeqf0gp3parfhhj7blto.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/spreadsheets"]
+  },
+  "background": { "service_worker": "worker.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "Job Logger" }
+}
