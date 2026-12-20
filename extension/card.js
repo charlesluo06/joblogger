@@ -327,7 +327,7 @@ async function logNow(j) {
 }
 
 /**
- * Trial counts for one use of the fill-in form (task 9): which form it was, and which fields were typed
+ * Usage counts for one use of the fill-in form (task 9): which form it was, and which fields were typed
  * rather than left as filled in. A company suggestion is either confirmed as shown or changed.
  */
 function formCounts(why, company, title) {

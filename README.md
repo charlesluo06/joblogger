@@ -54,7 +54,7 @@ All technical decisions, with the options considered and the evidence, are in [d
 | Permission | Why | What it lets the extension see |
 |---|---|---|
 | `identity` | Get a Google sign-in token from Chrome's own sign-in | Nothing on pages |
-| `storage` | Setup, per-tab jobs, a job waiting to be saved, company memory, hidden sites, trial counts | Nothing on pages |
+| `storage` | Setup, per-tab jobs, a job waiting to be saved, company memory, hidden sites, usage counts | Nothing on pages |
 | Sheets scope `spreadsheets` | Read the header row and write the five cells | Your Google Sheets. The narrower `drive.file` scope needs Google's file picker, which extensions can't load |
 | `host_permissions: https://*/*` and a page script in every frame | Spot job pages and forms anywhere, including company career sites and Greenhouse frames | Every https page. Chrome warns "read and change all your data on all websites". Nothing leaves the laptop except the cells written to your sheet |
 | `scripting` | Toolbar click on a tab that was open before the extension loaded | Same pages as above |
@@ -68,24 +68,9 @@ Not requested: `tabs`, `cookies`, `webRequest`, `activeTab`, or any email access
 - **Whole-sheet diff.** `setup/sheet_diff.py` uses its own sign-in, separate from the extension, to snapshot every cell of a copy of the sheet (values, formulas, formats, rules) before and after a log. After a log, only the new row's five cells differ. After Undo, nothing differs.
 - **Acceptance run.** Every requirement in the PRD was run once on real postings (Greenhouse, Lever, Ashby, Workday) against the sheet copy before the extension touched the real sheet. Results are in [docs/acceptance.md](docs/acceptance.md).
 
-## 7-day trial
+## In daily use
 
-<!-- Filled in at the end of the trial (PLAN task 9). -->
-
-Goal: for 7 days, every application I submit is logged with the tool, and no wrong row stays in the sheet uncorrected.
-
-The extension counts events on the laptop only (Trial counts on the options page). `tools/task9/trial_check.py` reads the sheet to compare those counts with the rows actually added that week and to look for duplicates that got past the check.
-
-| Measure | Result |
-|---|---|
-| Trial dates | _pending_ |
-| Applications logged with the tool | _pending_ |
-| Applications typed by hand instead | _pending_ |
-| Times I typed the company or title myself | _pending_ |
-| Company suggestions confirmed / changed | _pending_ |
-| Rows I corrected afterwards | _pending_ |
-| Wrong rows left uncorrected (target 0) | _pending_ |
-| Duplicates stopped / duplicates that got through | _pending_ |
+I use it for every application and improve it as things come up. The extension keeps usage counts on the laptop only (Usage counts on the options page): logs, duplicates stopped, Undo, how often the fill-in form was needed, and which fields I typed. `tools/task9/trial_check.py` reads the sheet for a date range and lists rows logged by the tool (they have a Link), rows typed by hand, and any duplicates that got past the check.
 
 ## The classifier study
 
@@ -116,5 +101,5 @@ The order flipped between dev and held-out, and pooled over both sets the model 
 | `extension/` | The Chrome extension and its tests |
 | `classifier/` | The email classifiers and their evaluation scripts |
 | `setup/` | Google sign-in, labeling and data-split scripts for the study; `sheet_diff.py` for the before/after sheet check |
-| `tools/` | Helpers for each build task (20-posting test harness, key and icon makers, trial check) |
+| `tools/` | Helpers for each build task (20-posting test harness, key and icon makers, usage check) |
 | `docs/` | Decision log, design notes, acceptance results, system diagram |

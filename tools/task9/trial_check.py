@@ -1,13 +1,13 @@
-"""Task 9: read-only check of the 7-day trial against Charles's REAL sheet.
+"""Task 9: read-only usage check against Charles's REAL sheet.
 
   python tools/task9/trial_check.py --since 12/21/26 [--until 12/27/26]
 
-Lists every row whose Applied date falls in the trial window, split into rows with a Link (logged by Job
+Lists every row whose Applied date falls in the window, split into rows with a Link (logged by Job
 Logger: it always writes the link) and rows without one (typed by hand, so a job the card missed or wasn't
 used for). Then it looks for duplicates that slipped through: the same link twice, or the same company and
 role twice across the WHOLE sheet, with at least one of the pair inside the window.
 
-Compare "logged with a link" against "Jobs logged" minus "Undo used" on the setup page's Trial counts.
+Compare "logged with a link" against "Jobs logged" minus "Undo used" on the setup page's Usage counts.
 Only reads. The sheet ID comes from ~/.emailtracker/config.json ("sheet_real_id"), never from the repo.
 Uses its own sign-in (setup/google_signin.py), none of the extension's code.
 """
@@ -48,8 +48,8 @@ def link_key(url: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", required=True, help="first trial day, MM/DD/YY")
-    ap.add_argument("--until", help="last trial day, MM/DD/YY (default: today)")
+    ap.add_argument("--since", required=True, help="first day, MM/DD/YY")
+    ap.add_argument("--until", help="last day, MM/DD/YY (default: today)")
     a = ap.parse_args()
     since = day(a.since)
     until = day(a.until) if a.until else datetime.now().date()
@@ -74,7 +74,7 @@ def main() -> None:
     linked = [(n, r) for n, r in window if r["link"]]
     typed = [(n, r) for n, r in window if not r["link"]]
 
-    print(f"Trial window {since:%m/%d/%y} to {until:%m/%d/%y}: {len(window)} rows")
+    print(f"Window {since:%m/%d/%y} to {until:%m/%d/%y}: {len(window)} rows")
     print(f"\nLogged by Job Logger (has a Link): {len(linked)}")
     for n, r in linked:
         print(f"  row {n}: {r['date']}  {r['company']} | {r['role']}")

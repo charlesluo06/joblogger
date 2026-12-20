@@ -194,7 +194,7 @@ async function renderHidden() {
   }));
 }
 
-// ---------- trial counts (task 9) ----------
+// ---------- usage counts (task 9) ----------
 // Kept on this laptop only (chrome.storage.local "counts"); "countsSince" is when the current count started.
 
 const COUNT_LINES = [

@@ -62,6 +62,7 @@ Full discussion of each call lives in the source records: `docs/archive/PLAN.md`
 | B24 | How the card sits on a page, and who may log | A frame holding card.html; it must claim a one-time code before the worker takes a log from it |
 | **Task 9: the trial** | | |
 | B25 | Counting the trial honestly | Count at Save, not when the form appears; check the counts against the sheet with a separate read-only script |
+| B26 | The card gets in the way when a job page loads | A pill first (Log · Company) that grows on hover with a morph |
 
 ---
 
@@ -815,3 +816,11 @@ Entries B13–B17 came from task 2.
 - The setup page shows the counts and can start a new count, recording the start date.
 - `tools/task9/trial_check.py` reads the real sheet with its own sign-in. Rows with a Link were logged by the tool, rows without one were typed by hand. It also lists duplicates that got through, by link or by company and role. So the counts are checked against the sheet, not taken on the extension's word.
 - Rows corrected afterwards can't be counted by the extension. Charles notes them in `docs/trial.md`.
+
+**Later the same day.** Charles dropped the 7-day trial: "no need for a trial we can just keep improving it overtime." The counters stay as plain usage counts (renamed on the setup page), and `docs/trial.md` was removed.
+
+### B26. The card gets in the way when a job page loads
+
+**Question.** The full card opened on every posting and form. How should it show that it can log without covering the page?
+
+**Choice.** A pill first that grows on hover (grill on 2026-12-20). The full record, with options and ratings, is in `docs/card-pill-design.md`, and the prototype is in `docs/card-pill-visual.html`. In short: the pill says **Log · Company**. It grows after the pointer rests 150 ms with a 220 ms morph and shrinks 400 ms after the pointer leaves. A needs-input pill gets an amber dot. Undo lives in the pill (**Logged · Undo 5s**). There's a grey **Already in row 31** pill and a red **Not saved · Retry** pill. Nothing shows while the page is still being read.

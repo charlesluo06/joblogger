@@ -59,7 +59,7 @@ async function pushView(tabId, tabUrl) {
 }
 
 /**
- * Trial counts (task 9), kept on the laptop only; the setup page shows them and can start a new count.
+ * Usage counts (task 9), kept on the laptop only; the setup page shows them and can start a new count.
  * Writes go through memQueue so two events at once can't lose one.
  */
 function count(name) {

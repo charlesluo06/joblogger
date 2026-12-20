@@ -161,7 +161,7 @@ Every task follows Stage 4: build, run on real pages and the sheet copy, check t
 | 6 | **DONE 2026-12-20, decision log B22-B23.** **Reading and remembering.** `reader.js` in every page and frame, the job-signal check, per-tab memory with the complete-beats-incomplete rule, address changes in one-page apps, copy to tabs opened from a posting, company memory for Workday sites. | On real postings: posting → form in the same tab, in a new tab, and inside a Greenhouse frame on a company site all give the right job, link and source line; a second NVIDIA job logs in one click | F2, F3, F4 |
 | 7 | **DONE 2026-12-20, decision log B24 (iCIMS still 504, unchecked).** **Card and popup.** The approved design and its states in `card.html`; card on form pages (per task 2), stays put while scrolling, × logs nothing; Don't show on this site; popup as the backup; fill-in form with the company suggestion. | Each state seen on a real page; works on Greenhouse (board and company site), Lever, Ashby and Workday; closing logs nothing | F1, F3, F4 |
 | 8 | **DONE 2026-12-20, docs/acceptance.md.** **Full check, then the real sheet.** Every PRD acceptance criterion run once on real postings against `tracker-copy`, results written down; then set up on the real sheet. | All criteria pass on real runs | All |
-| 9 | **IN PROGRESS 2026-12-20: counters, setup-page counts, trial_check.py, docs/trial.md and README draft done (B25); trial runs from 2026-12-21.** **7-day trial, README, resume lines.** Counts kept on the laptop (logs, fill-in form opened, fields typed, suggestions confirmed or changed, duplicates stopped, Undo used, card hidden on a site). Charles notes corrections. README: what it is, install, how it works, the classifier study, permissions table. | Good-enough bar met (7 days, 0 wrong rows uncorrected); numbers recorded | Success measures, definition of done |
+| 9 | **DONE 2026-12-20 (B25): usage counters, setup-page counts, trial_check.py, README and resume-line drafts. The 7-day trial was dropped by Charles on 2026-12-20 ("no need for a trial, we can just keep improving it over time"); the counters stay as usage counts.** **7-day trial, README, resume lines.** Counts kept on the laptop (logs, fill-in form opened, fields typed, suggestions confirmed or changed, duplicates stopped, Undo used, card hidden on a site). Charles notes corrections. README: what it is, install, how it works, the classifier study, permissions table. | Good-enough bar met (7 days, 0 wrong rows uncorrected); numbers recorded | Success measures, definition of done |
 
 **Predict, then compare (new ground):** before task 6, Charles writes 3-4 lines on how he'd make the card on a form page know the job from the page before. Then we compare with section 2.
 
@@ -185,7 +185,7 @@ Claude writes all code. Code is shown only at: the permissions in `manifest.json
 | Sign-in behaves differently than the docs say | Task 3 comes early; fallback is `launchWebAuthFlow`. |
 | A page blocks or hides the card frame | Task 7 checks the main sites; the toolbar popup is the backup. |
 | Chrome stops the background worker between clicks | No state only in memory; task 6 logs after the worker restarts (chrome://serviceworker-internals). |
-| Duplicate check misses a row he typed differently ("Palantir" vs "Palantir Technologies") | Link check runs first; name check only as backup. The trial counts any duplicates that slip through. |
+| Duplicate check misses a row he typed differently ("Palantir" vs "Palantir Technologies") | Link check runs first; name check only as backup. The usage check (tools/task9/trial_check.py) lists any duplicates that slip through. |
 
 ---
 
@@ -194,7 +194,7 @@ Claude writes all code. Code is shown only at: the permissions in `manifest.json
 - **Company and title right:** what the page visibly shows and his own hand-typed rows, not the extractor's output.
 - **Only the mapped cells changed, and Undo restores them:** the before/after sheet diff (formulas included) and the sheet's version history.
 - **Permissions as claimed:** Chrome's install warning and chrome://extensions details against the table in section 2.
-- **Trial numbers:** counts kept by the extension, checked against the rows added to the sheet that week.
+- **Usage numbers:** counts kept by the extension, checked against the rows added to the sheet (tools/task9/trial_check.py).
 
 ---
 
